@@ -1,0 +1,199 @@
+### ShipmentERP – end-to-end workflow (Visual Studio 2022 17.12+ / Rider HTTP client)
+### Run the requests top to bottom. Demo password for every seeded user: Passw0rd!
+@host = https://localhost:7204
+
+### 0. Health
+GET {{host}}/health
+
+### 1. Sales agent logs in
+# @name salesLogin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "omar.saeed@nileexpress.test", "password": "Passw0rd!" }
+
+###
+@salesToken = {{salesLogin.response.body.$.accessToken}}
+
+### 2. Pick a customer
+# @name customers
+GET {{host}}/api/customers?search=Delta
+Authorization: Bearer {{salesToken}}
+
+###
+@customerId = {{customers.response.body.$.items[0].id}}
+
+### 3. Step 1 – shipment request from the customer
+# @name request
+POST {{host}}/api/shipment-requests
+Authorization: Bearer {{salesToken}}
+Content-Type: application/json
+
+{
+  "customerId": "{{customerId}}",
+  "origin": { "line1": "Borg El Arab Industrial Area", "city": "Alexandria", "country": "Egypt" },
+  "destination": { "line1": "90 Street, Fifth Settlement", "city": "New Cairo", "country": "Egypt" },
+  "cargo": { "description": "LED TV panels", "weightKg": 2400, "volumeCbm": 18, "pieces": 60 },
+  "requestedPickupDate": "2027-01-10",
+  "notes": "Fragile – handle with care"
+}
+
+###
+@requestId = {{request.response.body.$.id}}
+
+### 4. Step 2 – quotation (total 31,350 EGP incl. 14% VAT -> SalesManager approves)
+# @name quotation
+POST {{host}}/api/quotations
+Authorization: Bearer {{salesToken}}
+Content-Type: application/json
+
+{
+  "shipmentRequestId": "{{requestId}}",
+  "currency": "EGP",
+  "validUntil": "2027-01-05",
+  "taxRate": 0.14,
+  "lines": [
+    { "chargeType": "Freight", "description": "Road freight ALX -> New Cairo", "quantity": 1, "unitPrice": 24000 },
+    { "chargeType": "Handling", "description": "Loading / unloading", "quantity": 2, "unitPrice": 750 },
+    { "chargeType": "Insurance", "description": "Cargo insurance", "quantity": 1, "unitPrice": 2000 }
+  ]
+}
+
+###
+@quotationId = {{quotation.response.body.$.id}}
+
+### 5. Submit for approval
+POST {{host}}/api/quotations/{{quotationId}}/submit
+Authorization: Bearer {{salesToken}}
+
+### 6. Sales manager logs in and sees the pending approval
+# @name managerLogin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "mona.adel@nileexpress.test", "password": "Passw0rd!" }
+
+###
+@managerToken = {{managerLogin.response.body.$.accessToken}}
+
+# @name pending
+GET {{host}}/api/approvals/pending
+Authorization: Bearer {{managerToken}}
+
+###
+@approvalId = {{pending.response.body.$[0].id}}
+
+### 7. Approve (the quotation is approved and converted to a sales order by event handlers within a few seconds)
+POST {{host}}/api/approvals/{{approvalId}}/approve
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "comment": "Margin OK" }
+
+### 8. Check the quotation – status ConvertedToOrder, salesOrderId filled
+GET {{host}}/api/quotations/{{quotationId}}
+Authorization: Bearer {{salesToken}}
+
+### 9. Operations logs in and finds the confirmed order
+# @name opsLogin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "sara.nabil@nileexpress.test", "password": "Passw0rd!" }
+
+###
+@opsToken = {{opsLogin.response.body.$.accessToken}}
+
+# @name orders
+GET {{host}}/api/sales-orders?status=Confirmed
+Authorization: Bearer {{opsToken}}
+
+###
+@orderId = {{orders.response.body.$.items[0].id}}
+
+### 10. Step 4 – create the shipment from the sales order
+# @name shipment
+POST {{host}}/api/shipments
+Authorization: Bearer {{opsToken}}
+Content-Type: application/json
+
+{ "salesOrderId": "{{orderId}}", "plannedDeliveryDate": "2027-01-12" }
+
+###
+@shipmentId = {{shipment.response.body.$.id}}
+
+### 11. Pick an available internal driver
+# @name drivers
+GET {{host}}/api/drivers?availableOnly=true
+Authorization: Bearer {{opsToken}}
+
+###
+@driverId = {{drivers.response.body.$[0].id}}
+
+### 12. Assign driver (own fleet)
+POST {{host}}/api/shipments/{{shipmentId}}/assign
+Authorization: Bearer {{opsToken}}
+Content-Type: application/json
+
+{ "driverId": "{{driverId}}", "vehiclePlate": "ALX-4521" }
+
+### 13. Dispatch (warehouse module comes next – any GUID for now)
+POST {{host}}/api/shipments/{{shipmentId}}/dispatch
+Authorization: Bearer {{opsToken}}
+Content-Type: application/json
+
+{ "warehouseId": "6f1c2a4e-0000-4000-8000-000000000001", "location": "Alexandria hub" }
+
+### 14. In transit
+POST {{host}}/api/shipments/{{shipmentId}}/status
+Authorization: Bearer {{opsToken}}
+Content-Type: application/json
+
+{ "status": "InTransit", "location": "Cairo–Alex desert road km 90" }
+
+### 15. Delay (exception handling – visible to operations and management)
+POST {{host}}/api/shipments/{{shipmentId}}/delay
+Authorization: Bearer {{opsToken}}
+Content-Type: application/json
+
+{ "reason": "Road closure near km 120", "location": "km 120", "newPlannedDeliveryDate": "2027-01-13" }
+
+### 16. Back in transit, then out for delivery
+POST {{host}}/api/shipments/{{shipmentId}}/status
+Authorization: Bearer {{opsToken}}
+Content-Type: application/json
+
+{ "status": "InTransit", "location": "km 150", "note": "Road reopened" }
+
+###
+POST {{host}}/api/shipments/{{shipmentId}}/status
+Authorization: Bearer {{opsToken}}
+Content-Type: application/json
+
+{ "status": "OutForDelivery", "location": "New Cairo" }
+
+### 17. Delivery confirmation
+POST {{host}}/api/shipments/{{shipmentId}}/deliver
+Authorization: Bearer {{opsToken}}
+Content-Type: application/json
+
+{ "receivedByName": "Rania Farouk", "proofOfDeliveryReference": "POD-000123", "location": "New Cairo" }
+
+### 18. Full traceable lifecycle
+GET {{host}}/api/shipments/{{shipmentId}}
+Authorization: Bearer {{opsToken}}
+
+### 19. ERP-11 – a sales agent cannot read the audit log (expect 403)
+GET {{host}}/api/audit-logs
+Authorization: Bearer {{salesToken}}
+
+### 20. Admin reads the audit trail of the shipment
+# @name adminLogin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "tarek.ibrahim@nileexpress.test", "password": "Passw0rd!" }
+
+###
+GET {{host}}/api/audit-logs?entityName=Shipment&entityId={{shipmentId}}
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}

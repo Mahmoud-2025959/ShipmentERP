@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ShipmentERP.API/ShipmentERP.API.csproj" />
+    <Project Path="src/ShipmentERP.Application/ShipmentERP.Application.csproj" />
+    <Project Path="src/ShipmentERP.Domain/ShipmentERP.Domain.csproj" />
+    <Project Path="src/ShipmentERP.Infrastructure/ShipmentERP.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ShipmentERP.ArchitectureTests/ShipmentERP.ArchitectureTests.csproj" />
+    <Project Path="tests/ShipmentERP.IntegrationTests/ShipmentERP.IntegrationTests.csproj" />
+    <Project Path="tests/ShipmentERP.UnitTests/ShipmentERP.UnitTests.csproj" />
+  </Folder>
+</Solution>
