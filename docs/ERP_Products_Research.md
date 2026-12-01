@@ -27,11 +27,32 @@ Marketing claims (for example "industry-leading" or "x% ROI") are deliberately l
 
 Six products were researched (the task asks for at least five) so that both the large-enterprise tier and the open-source/SME tier are represented by more than one option.
 
+## Coverage of the required research points
+
+The task lists 13 points to investigate for each product. Each product section below covers them under these headings:
+
+| Required point (task text) | Section heading in each product |
+|---|---|
+| Company and product background | Company background and target market |
+| Target market and company size | Company background and target market |
+| Deployment options: Cloud, On-Premises, or Hybrid | Deployment options |
+| Architecture and technology | Architecture and technology |
+| Database and integration capabilities | Database and integration capabilities |
+| Available business modules | Business modules |
+| Customization and extensibility | Customization and extensibility |
+| Reporting and Business Intelligence capabilities | Reporting and BI |
+| Third-party integrations and APIs | Third-party integrations and APIs |
+| Licensing and pricing model | Licensing and pricing |
+| Implementation complexity | Implementation complexity, learning curve and developer experience |
+| Learning curve and developer experience | Implementation complexity, learning curve and developer experience |
+
+The required comparison matrix is in `ERP_Products_Comparison_Matrix.md`. Pros and cons (advantages, disadvantages, best use cases, limitations, typical customer profile, reasons to choose, reasons to avoid) are in `ERP_Pros_and_Cons.md`. The six final-recommendation questions are answered in [section 7](#7-final-research-recommendation).
+
 ---
 
 ## 1. SAP S/4HANA
 
-### At a glance
+### Company background and target market
 
 | Item | Summary |
 |---|---|
@@ -73,23 +94,29 @@ Key-user tools (custom fields, custom logic, custom CDS views), developer extens
 
 Embedded analytics built on Core Data Services (CDS) views directly on HANA, so operational reports read live transactional data – SAP highlights this for embedded TM as well [S43]. SAP Analytics Cloud and SAP BTP analytics services are used for planning and enterprise BI [S6].
 
+### Third-party integrations and APIs — Verified
+
+- APIs: OData, SOAP and business events for S/4HANA are listed in the SAP Business Accelerator Hub [S5].
+- Middleware: SAP Integration Suite on BTP for SAP-to-non-SAP integration [S6].
+- Marketplace: **SAP Store** lists more than 3,000 SAP and partner solutions, including partner extensions and integration kits for S/4HANA (for example tax engines and contract management) [S46].
+
 ### Licensing and pricing — Verified
 
 - The **private edition** is licensed by **Full Use Equivalents (FUE)**: different user types are converted into FUEs by weighting factors [S8].
 - In 2025 SAP moved the **public edition** to a **per-user, per-month** model, while the private edition stayed on FUE [S9].
 - SAP does **not publish list prices**. Prices are negotiated per contract.
 
-### Implementation complexity and developer experience — Our evaluation
+### Implementation complexity, learning curve and developer experience — Our evaluation
 
 - **Implementation complexity: Very high.** Typical projects need a certified SAP partner, a dedicated business-process team and many months. Public edition projects are shorter because the process scope is fixed.
-- **Learning curve: Steep.** ABAP, RAP, CDS, Fiori and BTP are a separate technology world. SAP skills are valuable on the job market (including the Gulf region), but not transferable to .NET without effort.
+- **Learning curve: Steep.** ABAP, RAP, CDS, Fiori and BTP are a separate technology world. The skills are specialised and do not transfer to .NET without effort.
 - **Strength for logistics:** the strongest standard coverage of transport planning, carrier selection, tendering and freight settlement among the products researched.
 
 ---
 
 ## 2. Oracle Fusion Cloud ERP
 
-### At a glance
+### Company background and target market
 
 | Item | Summary |
 |---|---|
@@ -127,12 +154,18 @@ Configuration through setup tasks, flexfields and application composer, page ext
 
 Embedded **Oracle Transactional Business Intelligence (OTBI)** for real-time ad-hoc analysis and **Oracle Analytics Publisher (BI Publisher)** for formatted documents and reports, both usable with custom business objects [S13][S45]. **BI Cloud Connector (BICC)** extracts bulk data for external warehouses [S45]. Oracle additionally sells Fusion Data Intelligence, a packaged analytics warehouse (general knowledge, not verified in detail here).
 
+### Third-party integrations and APIs — Verified
+
+- APIs: REST APIs for Fusion business objects, file-based import (FBDI) and bulk export (BICC) [S12].
+- Middleware: Oracle Integration Cloud with prebuilt flows and integration recipes [S14].
+- Marketplace: the **Oracle Cloud Marketplace** lists SaaS integrations, and since October 2025 the **Fusion Applications AI Agent Marketplace** offers more than 100 partner-built agents that are deployed inside Fusion applications [S47].
+
 ### Licensing and pricing — Verified
 
 - Annual SaaS subscription, priced **per user per month and per module**, with no perpetual licence [S11].
 - Oracle publishes a global price list [S10], but independent analyses report figures from about **USD 175 to 625 per user per month depending on module and user type**, and real contracts are negotiated [S11]. We therefore treat these numbers as indicative only.
 
-### Implementation complexity and developer experience — Our evaluation
+### Implementation complexity, learning curve and developer experience — Our evaluation
 
 - **Implementation complexity: High.** SaaS removes infrastructure work, but finance and procurement design, data migration and quarterly regression testing still require experienced partners.
 - **Learning curve: Medium–steep.** Low-code tools (Visual Builder, APEX) are approachable, but the domain model is large and Oracle-specific.
@@ -141,6 +174,14 @@ Embedded **Oracle Transactional Business Intelligence (OTBI)** for real-time ad-
 ---
 
 ## 3. Microsoft Dynamics 365
+
+### Company background and target market
+
+| Item | Summary |
+|---|---|
+| Company background | Microsoft entered the ERP market by acquiring Great Plains (2001) and Navision (2002, which also brought Axapta). The products were sold as Dynamics AX/NAV/GP and were relaunched in the cloud under the **Dynamics 365** brand in 2016 (general company history). |
+| Target market | F&SCM: mid-size to large enterprises. Business Central: small and medium businesses. |
+| Deployment | Cloud on Azure, plus on-premises options (details below). |
 
 Microsoft has two ERP products under the Dynamics 365 brand. They are separate code bases:
 
@@ -180,6 +221,12 @@ F&SCM customisation is done through X++ **extensions** (no overlayering of Micro
 
 F&SCM ships SSRS reports per module and financial reporting [S23]. Microsoft positions Dynamics 365 and the Power Platform (including **Power BI**) as one data estate; finance and operations data can be exported to Azure Data Lake, with incremental updates, for enterprise BI [S44].
 
+### Third-party integrations and APIs — Verified
+
+- APIs: data entities over OData, custom services (REST/SOAP) and the Data Management Framework for batch integration (F&SCM) [S22]; standard and custom APIs in Business Central.
+- Middleware: Power Automate and Azure integration services through the Power Platform [S45].
+- Marketplace: **Microsoft AppSource**. Business Central lets administrators discover, install and upgrade AppSource apps from inside the product [S48].
+
 ### Licensing and pricing — Verified (Microsoft US price pages, Dec 2026)
 
 | Licence | Price (user/month, paid yearly) |
@@ -194,9 +241,10 @@ F&SCM ships SSRS reports per module and financial reporting [S23]. Microsoft pos
 - Users who need several Dynamics 365 apps buy one **base** licence (the highest priced) plus cheaper **attach** licences [S20].
 - Business Central prices increased in **November 2025**, the first increase in more than five years [S19].
 
-### Implementation complexity and developer experience — Our evaluation
+### Implementation complexity, learning curve and developer experience — Our evaluation
 
 - **F&SCM complexity: High**, close to SAP and Oracle in scope. **BC complexity: Low–medium**, often a few months with a partner.
+- **Learning curve: Medium.** Lower than SAP and Oracle for a developer from the Microsoft world, but F&SCM functional knowledge (finance, supply chain setup) still takes months to learn.
 - **Developer experience: the closest to our own stack.** X++ is C#-like, tooling is Visual Studio / VS Code, hosting is Azure, and integration uses OData and REST. A .NET team becomes productive faster here than with SAP or Oracle.
 - **Logistics fit:** good for a shipper. A company that *sells* transport (like ours) would need extra configuration or partner solutions for carrier-side processes.
 
@@ -204,7 +252,7 @@ F&SCM ships SSRS reports per module and financial reporting [S23]. Microsoft pos
 
 ## 4. Odoo
 
-### At a glance
+### Company background and target market
 
 | Item | Summary |
 |---|---|
@@ -244,6 +292,12 @@ Sales, CRM, Invoicing/Accounting, Purchase, Inventory, Manufacturing (MRP), Proj
 
 Pivot and graph views on every model, dashboards, and a built-in spreadsheet tool connected to live Odoo data [S27]. There is no separate data-warehouse product. Larger companies typically connect an external BI tool to PostgreSQL.
 
+### Third-party integrations and APIs — Verified
+
+- APIs: JSON-2 API since Odoo 19; legacy XML-RPC/JSON-RPC deprecated [S28][S29]. External API access requires the Custom plan [S28].
+- Built-in connectors: shipping carriers (FedEx, DHL Express, UPS, USPS, Sendcloud, EasyPost and others) [S30].
+- Marketplace: the **Odoo Apps Store** (apps.odoo.com) lists more than 80,000 free and paid modules across all Odoo versions, for example e-commerce connectors (Shopify, Magento) and payment providers [S49].
+
 ### Licensing and pricing — Verified (odoo.com/pricing, read 1 Dec 2026, US rates)
 
 | Plan | Price per user/month | Includes |
@@ -254,9 +308,10 @@ Pivot and graph views on every model, dashboards, and a built-in spreadsheet too
 
 Source: [S26]. Odoo uses country-specific price lists, so local prices (for example in Egypt) differ. Community edition has no licence fee.
 
-### Implementation complexity and developer experience — Our evaluation
+### Implementation complexity, learning curve and developer experience — Our evaluation
 
 - **Implementation complexity: Low–medium.** Small companies can start in weeks; complex multi-company or heavily customised projects take months.
+- **Learning curve: Low–medium.** Users find the interface simple. Developers need to learn the Odoo ORM, inheritance model and XML views, which takes a few weeks for an experienced Python developer.
 - **Developer experience: very good.** The source code is open and readable, so you can see exactly how `sale.order` becomes `stock.picking` and then `account.move`. Python plus PostgreSQL is easy to pick up.
 - **Watch-outs:** each major version can break custom modules, so upgrades need a budget. Important capabilities (API, Studio, self-hosting) are only in the higher plan.
 
@@ -264,7 +319,7 @@ Source: [S26]. Odoo uses country-specific price lists, so local prices (for exam
 
 ## 5. ERPNext
 
-### At a glance
+### Company background and target market
 
 | Item | Summary |
 |---|---|
@@ -306,15 +361,21 @@ Custom fields, custom DocTypes, client and server scripts and workflows can all 
 
 Report builder, query reports, script reports, dashboards and number cards. Advanced analytics needs an external BI tool.
 
+### Third-party integrations and APIs — Verified
+
+- APIs: an automatic REST API for every DocType, plus webhooks (general knowledge of the framework).
+- Marketplace: the **Frappe Cloud Marketplace** offers one-click apps such as ERPNext Shipping, E-commerce Integrations, WhatsApp and payment-gateway integrations. All apps listed there must be open source (MIT or GPL-compatible) [S50].
+
 ### Licensing and pricing — Verified
 
 - Licence: free (GPLv3) [S32].
 - Hosting: from USD 10/month on Frappe Cloud, or own infrastructure [S31].
 - Support/warranty and enterprise SLAs are sold separately on request. Implementation is done by partners or in-house [S31].
 
-### Implementation complexity and developer experience — Our evaluation
+### Implementation complexity, learning curve and developer experience — Our evaluation
 
 - **Implementation complexity: Low–medium.** The data model is simpler than Odoo's, and there are no licence decisions to make.
+- **Learning curve: Low.** Many changes need no code (custom fields, DocTypes, scripts). Python developers can build full apps on the Frappe Framework quickly.
 - **Developer experience: excellent for small teams.** The metadata-driven approach makes new modules very fast to build.
 - **Watch-outs:** smaller partner ecosystem and fewer localisations than Odoo. Large-scale performance and complex multi-entity setups need experienced engineers. GPLv3 obligations apply if ERPNext itself is modified and distributed.
 
@@ -322,7 +383,7 @@ Report builder, query reports, script reports, dashboards and number cards. Adva
 
 ## 6. Infor CloudSuite
 
-### At a glance
+### Company background and target market
 
 | Item | Summary |
 |---|---|
@@ -361,13 +422,20 @@ Low-code extensions through the Mongoose framework and Infor OS (ION workflows, 
 
 **Birst** is Infor's cloud BI and analytics platform, offered with CloudSuites. Infor OS adds Data Fabric and analytics services [S38][S39].
 
+### Third-party integrations and APIs — Verified
+
+- APIs: the **ION API** gateway gives external applications a common URL, common authentication and usage logging for Infor and third-party APIs [S51]. External applications can also integrate through ION, Infor Ming.le and web services [S52].
+- Integration patterns: ION supports asynchronous publish/subscribe, synchronous API calls, ETL/data ingestion, and SFTP connection points [S53].
+- Marketplace: the **Infor Marketplace** lists partner apps and extensions for M3, LN, SyteLine and Infor OS (for example an ION API Gateway SDK and Salesforce integration) [S54].
+
 ### Licensing and pricing — Verified
 
 Subscription licensed in contracted **units** under an agreed term (as listed on AWS Marketplace) [S41]. **No public list prices.**
 
-### Implementation complexity and developer experience — Our evaluation
+### Implementation complexity, learning curve and developer experience — Our evaluation
 
 - **Implementation complexity: Medium–high.** Industry pre-configuration shortens projects in the target verticals. Outside those verticals the fit is weaker.
+- **Learning curve: Medium–steep.** Each CloudSuite uses a different ERP engine (M3, LN, SyteLine, SX.e), and Infor OS/ION is a separate skill set.
 - **Developer experience: limited public material.** There is less community content and a smaller developer ecosystem than for SAP, Microsoft or the open-source products.
 - **Logistics fit:** strong for distributors that need WMS and TMS in one vendor ecosystem.
 
@@ -463,6 +531,7 @@ All links were accessed on 1 December 2026.
 - [S9] The Register – SAP's "simplified" licensing (Sept 2025): https://www.theregister.com/2025/09/25/sap_licensing_mess/
 - [S42] SAP Knowledge Base 2197051 – TM components incl. forwarding order and forwarding settlement: https://userapps.support.sap.com/sap/support/knowledge/en/2197051
 - [S43] SAP Blogs – SAP Transportation Management embedded in S/4HANA 1709 (CDS-based embedded analytics): https://blogs.sap.com/2017/10/12/sap-transportation-management-with-s4hana-1709
+- [S46] SAP Store – SAP and partner solutions marketplace: https://www.sap.com/italy/store.html
 
 **Oracle**
 - [S10] Oracle Fusion Cloud global price list: https://www.oracle.com/latam/a/ocom/docs/corporate/pricing/oracle-fusion-cloud-global-price-list.pdf
@@ -471,6 +540,7 @@ All links were accessed on 1 December 2026.
 - [S13] Oracle A-Team – Best practices for configuring and extending Fusion Applications: https://www.ateam-oracle.com/best-practices-for-configuring-and-extending-fusion-applications-cloud
 - [S14] Oracle – Oracle Transportation Management Cloud data sheet: https://oracle.com/a/ocom/docs/applications/supply-chain-management/oracle-transportation-management-cloud-ds.pdf
 - [S15] Oracle – Oracle Fusion Cloud Logistics: https://www.oracle.com/id/scm/logistics/
+- [S47] Oracle – AI Agent Marketplace announcement and Oracle Cloud Marketplace (integrations): https://www.oracle.com/artificial-intelligence/ai-agents/oracle-announces-ai-agent-marketplace/ and https://cloudmarketplace.oracle.com/marketplace/integration
 - [S45] Oracle Docs – Procurement terminology (Oracle Analytics Publisher, BICC, VBCS): https://docs.oracle.com/en/cloud/saas/procurement/24d/fainp/prc-terminology.html
 
 **Microsoft**
@@ -484,6 +554,7 @@ All links were accessed on 1 December 2026.
 - [S23] Microsoft Learn – Application components and architecture: https://learn.microsoft.com/training/modules/explore-technical-architecture-finance-operations/application-components-architecture
 - [S24] Microsoft Learn – Transportation management overview and module introduction: https://docs.microsoft.com/en-us/dynamics365/unified-operations/supply-chain/transportation/transportation-management-overview and https://docs.microsoft.com/en-us/learn/modules/configure-transportation-management-dyn365-fo/1-introduction
 - [S25] Microsoft Learn – Business Central on-premises AL customisation: https://learn.microsoft.com/en-us/dynamics365/business-central/dev-itpro/developer/devenv-publish-code-customization
+- [S48] Microsoft Learn – Manage AppSource apps in Business Central: https://learn.microsoft.com/en-au/Dynamics365/business-central/admin-manage-appsource-apps
 - [S44] Microsoft Learn – Business intelligence, reporting and analytics: data estate components: https://learn.microsoft.com/en-us/dynamics365/guidance/implementation-guide/business-intelligence-reporting-analytics-data-estate-components
 
 **Odoo**
@@ -492,6 +563,7 @@ All links were accessed on 1 December 2026.
 - [S28] Odoo documentation – External JSON-2 API (v19): https://www.odoo.com/documentation/19.0/developer/reference/external_api.html
 - [S29] Apideck – How to integrate with the Odoo API (deprecation timeline): https://www.apideck.com/blog/how-to-integrate-with-the-odoo-api
 - [S30] Odoo documentation – Third-party shipping carriers: https://www.odoo.com/documentation/18.0/applications/inventory_and_mrp/inventory/shipping_receiving/setup_configuration/third_party_shipper.html
+- [S49] Odoo Apps Store: https://apps.odoo.com/apps/modules/browse
 
 **ERPNext / Frappe**
 - [S31] Frappe – ERPNext pricing: https://frappe.io/pricing
@@ -499,6 +571,7 @@ All links were accessed on 1 December 2026.
 - [S33] Wikipedia – ERPNext: https://en.wikipedia.org/wiki/ERPNext
 - [S34] ERPNext repository summary (latest v16 release): https://dev.co/erp/open-source/erpnext and https://github.com/frappe/erpnext
 - [S35] ERPNext documentation – Shipment and Delivery Trip: https://docs.frappe.io/erpnext/shipment and https://docs.frappe.io/erpnext/delivery-trip
+- [S50] Frappe Cloud Marketplace and marketplace documentation: https://cloud.frappe.io/marketplace and https://docs.frappe.io/cloud/marketplace
 
 **Infor**
 - [S36] Infor – Cloud strategy: https://infor.com/products/cloud-strategy
@@ -507,3 +580,7 @@ All links were accessed on 1 December 2026.
 - [S39] Infor Docs – CloudSuite Distribution Enterprise solution overview: https://docs.infor.com/m3csdise/latest/en-us/csdiselib/solution_overview_distribution-enterprise/nyj1693564666315.html
 - [S40] Infor – Product list (WMS, TMS, Logistics Management, SyteLine, M3, LN): https://www.infor.com/products
 - [S41] AWS Marketplace – Infor CloudSuite listing (unit-based contract): https://aws.amazon.com/marketplace/pp/prodview-4rgukn4tgxngi
+- [S51] Infor Docs – ION API overview: https://docs.infor.com/ionapi/2021-x/en-us/ionapiag_cloud/ufb1489186824252.html
+- [S52] Infor Docs – Integrations of external applications (ION, Ming.le, web services): https://docs.infor.com/csad/2022.x/en-us/csadpov/wvh1452008249107.html
+- [S53] AWS Partner Network blog – Integrating Infor CloudSuite with AWS (integration patterns): https://aws.amazon.com/blogs/apn/strategies-patterns-and-security-measures-for-integrating-infor-cloudsuite-with-aws
+- [S54] Infor Marketplace: https://marketplace.infor.com

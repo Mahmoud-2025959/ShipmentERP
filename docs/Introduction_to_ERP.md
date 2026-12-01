@@ -5,6 +5,23 @@
 
 This document explains what an ERP system is, why companies use one, and the core concepts (modules, shared data, workflows, master data, integration) that the ShipmentERP prototype is built on. Where a concept is implemented in the prototype, the section ends with a short **"In ShipmentERP"** note.
 
+### Coverage of the Part 1 questions
+
+| Question from the task | Section |
+|---|---|
+| What is an ERP system? | [1](#1-what-is-an-erp-system) |
+| Why do companies need ERP instead of separate disconnected applications? | [2](#2-why-do-companies-need-erp-instead-of-separate-applications) |
+| How does ERP connect different departments? | [3](#3-how-does-erp-connect-different-departments) |
+| What is the difference between ERP, CRM, SCM, HRMS, and BI? | [4](#4-erp-vs-crm-vs-scm-vs-hrms-vs-bi) |
+| What are ERP modules and how do they share data? | [5](#5-erp-modules-and-how-they-share-data) |
+| What is the role of a centralized database? | [6](#6-the-role-of-a-centralized-database) |
+| What are ERP workflows, approvals, and business processes? | [7](#7-erp-workflows-approvals-and-business-processes) |
+| What is master data and why is it important? | [8](#8-what-is-master-data-and-why-is-it-important) |
+| What is ERP integration with external vendors and third-party services? | [9](#9-erp-integration-with-external-vendors-and-third-party-services) |
+| What are the challenges of implementing and maintaining ERP systems? | [10](#10-challenges-of-implementing-and-maintaining-erp) |
+| What makes ERP different from a collection of CRUD modules? (Part 11 discussion question) | [11](#11-what-makes-erp-different-from-a-collection-of-crud-modules) |
+| ERP as a business concept / software product / collection of integrated modules | [12](#12-three-meanings-of-erp) |
+
 ---
 
 ## 1. What is an ERP system?
@@ -232,23 +249,43 @@ ERP projects are known for running over time and budget. Most of the causes are 
 
 ---
 
-## 11. Three meanings of "ERP"
+## 11. What makes ERP different from a collection of CRUD modules?
+
+A set of screens that create, read, update and delete customers, orders and invoices is **not** an ERP, even if it covers every department. The task's first implementation rule says the same: *"Do not build isolated CRUD modules and call them an ERP."*
+
+| Collection of CRUD modules | ERP |
+|---|---|
+| Each module has its own copy of customers, vendors, employees | **One master record**, referenced by every module |
+| Any field can be edited at any time | Documents follow a **lifecycle**; only allowed transitions are possible (a delivered shipment cannot go back to "Created") |
+| Users move data between modules by hand (re-typing, exports) | **Documents are created from other documents** (quotation → sales order → shipment → invoice) and keep the link |
+| No rules about who may do what beyond "can edit the table" | **Business rules and approvals** enforced by the system (amount limits, roles, segregation of duties) |
+| Changes in one module are invisible to others until someone tells them | **Events trigger downstream work** (approval → order created; delivery → ready for invoicing) |
+| Reports are built by merging exports | **Cross-department reporting** from one consistent database |
+| No history of changes | **Audit trail** of every important business action |
+
+A practical test: *if you delete the user interface, does the system still know and enforce the business process?* In a CRUD application the process exists only in people's heads. In an ERP it lives in the domain model, the workflows and the rules.
+
+> **In ShipmentERP:** business rules live in the Domain layer (for example the shipment state machine and `SalesOrder.CreateFromQuotation`, which refuses non-approved quotations). Controllers only translate HTTP into commands, and an architecture test fails the build if a controller touches the database directly.
+
+---
+
+## 12. Three meanings of "ERP"
 
 The word ERP is used in three different senses. Being precise about which one is meant avoids a lot of confusion in requirements and interviews.
 
-### 11.1 ERP as a business concept
+### 12.1 ERP as a business concept
 
 ERP is a **management approach**: plan and run all company resources – money, people, materials, capacity – as one integrated system, driven by shared data and standard processes. In this sense ERP is independent of any software. A company "does ERP" when its departments follow one end-to-end process model and agree on one version of the truth.
 
 *Key words: integration, standard processes, single source of truth, company-wide optimisation.*
 
-### 11.2 ERP as a software product
+### 12.2 ERP as a software product
 
 ERP is a **commercial or open-source application** that implements the concept: SAP S/4HANA, Oracle Fusion Cloud ERP, Microsoft Dynamics 365, Odoo, ERPNext, Infor CloudSuite. In this sense ERP is something a company **buys or subscribes to, configures and implements**, with a vendor, a licence model, a technology stack, a release cycle and a partner ecosystem.
 
 *Key words: vendor, licence, deployment model, configuration, upgrades.*
 
-### 11.3 ERP as a collection of integrated business modules
+### 12.3 ERP as a collection of integrated business modules
 
 ERP is an **architecture**: a set of functional modules (Finance, Sales, Inventory, Procurement, HR, …) that each own their part of the business but share master data, documents and events. In this sense the question is **how the modules are bounded and how they communicate**.
 
@@ -264,9 +301,9 @@ ERP is an **architecture**: a set of functional modules (Finance, Sales, Invento
 
 ---
 
-## 12. Summary
+## 13. Summary
 
-- ERP is about **shared data, shared processes and shared rules** across departments. It is not a set of CRUD screens.
+- ERP is about **shared data, shared processes and shared rules** across departments. It is not a set of CRUD screens: documents have lifecycles, are created from each other, follow approvals and leave an audit trail.
 - It replaces disconnected tools to remove duplicate data, process gaps and slow reporting.
 - Departments connect through **master data**, **document flow** and **business events**.
 - CRM, SCM, HRMS and BI are specialised neighbours. ERP is the transactional backbone they connect to.

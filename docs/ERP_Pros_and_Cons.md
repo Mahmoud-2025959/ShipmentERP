@@ -3,6 +3,20 @@
 > Part 2 of Task 9. Research date: **1 December 2026**.
 > This document is mostly **our evaluation**. Each evaluation is anchored in verified facts from `ERP_Products_Research.md` – the source ids in brackets (for example `[S7]`) point to that document's source list.
 
+## Coverage of the required points
+
+For **every** product the task asks for seven points. Each product section below has one heading per point:
+
+| Required point (task text) | Heading in each product section |
+|---|---|
+| Main advantages | Main advantages |
+| Main disadvantages | Main disadvantages |
+| Best use cases | Best use cases |
+| Limitations | Limitations |
+| Typical customer profile | Typical customer profile |
+| Reasons a company might choose it | Reasons a company might choose it |
+| Reasons a company might avoid it | Reasons a company might avoid it |
+
 ## Summary
 
 | Product | One-line verdict |

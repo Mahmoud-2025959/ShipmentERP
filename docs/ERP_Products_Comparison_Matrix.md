@@ -20,6 +20,8 @@ For Microsoft, the column covers two different products: **F&SCM** (Finance & Su
 
 ## 1. Required comparison matrix
 
+All 15 criteria rows required by the task are included, in the task's order: target market, cloud support, on-premises support, finance, HR, inventory, procurement, sales, shipment/logistics, CRM, BI/reporting, APIs/integrations, customization, pricing model, implementation complexity. Six products are compared (the task requires at least five).
+
 | Criteria | SAP S/4HANA | Oracle Fusion Cloud ERP | Microsoft Dynamics 365 (F&SCM / BC) | Odoo | ERPNext | Infor CloudSuite |
 |---|---|---|---|---|---|---|
 | **Target market** | Large and upper-mid enterprises, multinationals | Large and mid-to-large, finance-led enterprises | F&SCM: mid-size to large. BC: small and medium | Small and medium businesses, growing into mid-market | Small and medium businesses, cost-sensitive, developer-led | Mid-size to large companies in specific industries (distribution, manufacturing, F&B, fashion …) |
@@ -83,3 +85,19 @@ For Microsoft, the column covers two different products: **F&SCM** (Finance & Su
 - **Infor** fits large distributors in its target industries better than a small shipment company.
 
 **Sensitivity check:** in a large-3PL scenario, *Logistics / shipment fit* is raised from 20 to 35 and *Cost for an SME* lowered from 15 to 0 (other weights unchanged, total still 100). The ranking becomes **Oracle 81, SAP 79, Infor 68, Odoo 67, BC 65, ERPNext 64**. This confirms the recommendation in section 7.3 of the research: **SAP/Oracle for large logistics providers, Odoo/ERPNext for SMEs.** (Oracle edges SAP here only because of a one-point difference in customization; both are strong choices.)
+
+---
+
+## 4. Main differences between SAP, Oracle, Dynamics 365, Odoo and ERPNext
+
+This is a short answer to the Part 11 discussion question *"What are the main differences between SAP, Oracle, Dynamics 365, Odoo, and ERPNext?"*. Infor is included for completeness. The facts come from the research document; the "in one sentence" row is our evaluation.
+
+| | SAP S/4HANA | Oracle Fusion Cloud ERP | Dynamics 365 | Odoo | ERPNext | Infor CloudSuite |
+|---|---|---|---|---|---|---|
+| **Philosophy** | One standard global enterprise core; "clean core" plus extensions on BTP [S6] | Finance-first, SaaS-only, always on the latest quarterly release [S11] | Two ERPs (BC, F&SCM) inside the Microsoft cloud and Power Platform | Modular open-core apps on one database, start small and add apps | Fully open-source, metadata-driven framework, no per-user fee | Industry-specific suites on one AWS platform [S36][S37] |
+| **Strongest at** | Breadth, scale, embedded transport management [S7] | Finance, procurement, OTM logistics [S14] | Microsoft integration, Power BI, published prices [S16]–[S18] | Breadth per cost for SMBs, customization [S26] | Zero licence cost, fast development [S31][S32] | Vertical depth (distribution, manufacturing) [S39] |
+| **Weakest at** | Cost and complexity | No on-premise, quarterly testing load [S11] | Two code bases; shipper-oriented TMS [S24] | No TMS; key features only in Custom plan [S26][S28] | Small ecosystem, basic BI | No public prices, smaller developer community [S41] |
+| **How you customize** | ABAP Cloud, key-user tools, BTP side-by-side [S5] | Visual Builder Studio, APEX, OIC [S13] | X++ / AL extensions, Power Platform [S25] | Studio + Python modules [S26] | DocTypes, scripts, Python apps [S32] | Infor OS / ION, Mongoose [S38] |
+| **How you pay** | Negotiated subscription (FUE or per user) [S8][S9] | Per user per module, negotiated [S11] | Published per-user prices [S16]–[S18] | Published per-user prices, free Community [S26] | Free licence, pay for hosting [S31] | Negotiated subscription units [S41] |
+| **Database** | SAP HANA | Oracle Database | Azure SQL / SQL Server | PostgreSQL | MariaDB [S33] | Vendor-managed on AWS |
+| **In one sentence** | The most complete enterprise ERP, if you can afford it. | The finance and procurement leader, cloud-only. | The natural choice for Microsoft-centric companies. | The best all-round value for SMBs. | The most open and cheapest, for teams that can build. | The specialist for its target industries. |
