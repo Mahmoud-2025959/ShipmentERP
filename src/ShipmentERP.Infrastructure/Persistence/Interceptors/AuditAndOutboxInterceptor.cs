@@ -10,6 +10,7 @@ using ShipmentERP.Domain.Common;
 using ShipmentERP.Domain.Enums;
 using ShipmentERP.Domain.Shipments;
 using ShipmentERP.Infrastructure.Persistence.Outbox;
+using ShipmentERP.Domain.Notifications;
 
 namespace ShipmentERP.Infrastructure.Persistence.Interceptors;
 
@@ -23,7 +24,12 @@ namespace ShipmentERP.Infrastructure.Persistence.Interceptors;
 public sealed class AuditAndOutboxInterceptor : SaveChangesInterceptor
 {
     // History tables are already an audit trail of their parent; auditing them again only adds noise.
-    private static readonly HashSet<Type> NotAudited = new() { typeof(ShipmentTracking), typeof(ApprovalHistory) };
+    /// <summary>Actor recorded for changes made without a signed-in user (seeding, background jobs).</summary>
+    private const string SystemActor = "system";
+    private const string ChangedColumnsSeparator = ",";
+    private const char OwnedPropertySeparator = '.';
+
+    private static readonly HashSet<Type> NotAudited = new() { typeof(ShipmentTracking), typeof(ApprovalHistory), typeof(Notification) };
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = false };
 
@@ -54,13 +60,13 @@ public sealed class AuditAndOutboxInterceptor : SaveChangesInterceptor
         context.ChangeTracker.DetectChanges();
 
         var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
-        var actor = _currentUser.UserName ?? _currentUser.UserId?.ToString() ?? "system";
+        var actor = _currentUser.UserName ?? _currentUser.UserId?.ToString() ?? SystemActor;
 
         var entries = context.ChangeTracker.Entries<Entity>().ToList();
 
         StampAuditableEntities(entries, nowUtc, actor);
         var auditLogs = BuildAuditLogs(entries, nowUtc);
-        var outboxMessages = CollectDomainEvents(entries);
+        var outboxMessages = CollectDomainEvents(entries, nowUtc);
 
         context.Set<AuditLog>().AddRange(auditLogs);
         context.Set<OutboxMessage>().AddRange(outboxMessages);
@@ -109,7 +115,7 @@ public sealed class AuditAndOutboxInterceptor : SaveChangesInterceptor
 
             foreach (var (name, property) in FlattenProperties(entry))
             {
-                if (property.Metadata.IsPrimaryKey() && name.Contains('.')) continue; // owned type shadow key
+                if (property.Metadata.IsPrimaryKey() && name.Contains(OwnedPropertySeparator)) continue; // owned type shadow key
 
                 switch (action)
                 {
@@ -135,7 +141,7 @@ public sealed class AuditAndOutboxInterceptor : SaveChangesInterceptor
                 entry.Entity.Id.ToString(),
                 oldValues.Count == 0 ? null : JsonSerializer.Serialize(oldValues, JsonOptions),
                 newValues.Count == 0 ? null : JsonSerializer.Serialize(newValues, JsonOptions),
-                changed.Count == 0 ? null : string.Join(",", changed),
+                changed.Count == 0 ? null : string.Join(ChangedColumnsSeparator, changed),
                 traceId));
         }
 
@@ -156,7 +162,7 @@ public sealed class AuditAndOutboxInterceptor : SaveChangesInterceptor
             foreach (var property in target.Properties)
             {
                 if (property.Metadata.IsShadowProperty()) continue;
-                yield return ($"{reference.Metadata.Name}.{property.Metadata.Name}", property);
+                yield return ($"{reference.Metadata.Name}{OwnedPropertySeparator}{property.Metadata.Name}", property);
             }
         }
     }
@@ -167,7 +173,7 @@ public sealed class AuditAndOutboxInterceptor : SaveChangesInterceptor
             r.TargetEntry.Metadata.IsOwned() &&
             r.TargetEntry.State is EntityState.Added or EntityState.Modified);
 
-    private static List<OutboxMessage> CollectDomainEvents(IEnumerable<EntityEntry<Entity>> entries)
+    private static List<OutboxMessage> CollectDomainEvents(IEnumerable<EntityEntry<Entity>> entries, DateTime nowUtc)
     {
         var messages = new List<OutboxMessage>();
 
@@ -181,7 +187,7 @@ public sealed class AuditAndOutboxInterceptor : SaveChangesInterceptor
                     Id = domainEvent.EventId,
                     Type = type.AssemblyQualifiedName ?? type.FullName!,
                     Content = JsonSerializer.Serialize(domainEvent, type, JsonOptions),
-                    OccurredOnUtc = domainEvent.OccurredOnUtc
+                    OccurredOnUtc = nowUtc
                 });
             }
 

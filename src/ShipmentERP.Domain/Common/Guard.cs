@@ -1,45 +1,44 @@
 namespace ShipmentERP.Domain.Common;
 
+/// <summary>Argument checks for domain factories and methods. Every check names its <see cref="Field"/>.</summary>
 internal static class Guard
 {
-    public static string NotEmpty(string? value, string field, int maxLength = 200)
+    public static string NotEmpty(string? value, TextField field)
     {
         if (string.IsNullOrWhiteSpace(value))
-            throw new BusinessRuleException($"Validation.{field}", $"{field} is required.");
+            throw new BusinessRuleException(ValidationErrors.Required(field.Name));
 
         var trimmed = value.Trim();
-        if (trimmed.Length > maxLength)
-            throw new BusinessRuleException($"Validation.{field}", $"{field} must be at most {maxLength} characters.");
+        if (trimmed.Length > field.MaxLength)
+            throw new BusinessRuleException(ValidationErrors.TooLong(field.Name, field.MaxLength));
 
         return trimmed;
     }
 
-    public static string? Optional(string? value, string field, int maxLength = 200)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return null;
+    public static string? Optional(string? value, TextField field) =>
+        string.IsNullOrWhiteSpace(value) ? null : NotEmpty(value, field);
 
-        return NotEmpty(value, field, maxLength);
-    }
-
-    public static decimal Positive(decimal value, string field)
+    public static decimal Positive(decimal value, Field field)
     {
         if (value <= 0)
-            throw new BusinessRuleException($"Validation.{field}", $"{field} must be greater than zero.");
+            throw new BusinessRuleException(ValidationErrors.MustBePositive(field.Name));
         return value;
     }
 
-    public static decimal NotNegative(decimal value, string field)
+    public static decimal NotNegative(decimal value, Field field)
     {
         if (value < 0)
-            throw new BusinessRuleException($"Validation.{field}", $"{field} cannot be negative.");
+            throw new BusinessRuleException(ValidationErrors.MustNotBeNegative(field.Name));
         return value;
     }
 
-    public static Guid NotEmpty(Guid value, string field)
+    public static Guid NotEmpty(Guid value, Field field)
     {
         if (value == Guid.Empty)
-            throw new BusinessRuleException($"Validation.{field}", $"{field} is required.");
+            throw new BusinessRuleException(ValidationErrors.Required(field.Name));
         return value;
     }
+
+    public static T NotNull<T>(T? value, Field field) where T : class =>
+        value ?? throw new BusinessRuleException(ValidationErrors.Required(field.Name));
 }

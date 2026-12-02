@@ -6,10 +6,12 @@ namespace ShipmentERP.Domain.Common;
 /// </summary>
 public sealed class BusinessRuleException : Exception
 {
-    public string Code { get; }
+    public Error Error { get; }
 
-    public BusinessRuleException(string code, string message) : base(message)
+    public string Code => Error.Code;
+
+    public BusinessRuleException(Error error) : base(error.Message)
     {
-        Code = code;
+        Error = error;
     }
 }

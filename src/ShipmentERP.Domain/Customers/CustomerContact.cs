@@ -16,10 +16,10 @@ public sealed class CustomerContact : Entity
     internal CustomerContact(Guid customerId, string fullName, string email, string? phone, string? jobTitle, bool isPrimary)
     {
         CustomerId = customerId;
-        FullName = Guard.NotEmpty(fullName, "Contact.FullName", 150);
-        Email = Guard.NotEmpty(email, "Contact.Email", 256).ToLowerInvariant();
-        Phone = Guard.Optional(phone, "Contact.Phone", 30);
-        JobTitle = Guard.Optional(jobTitle, "Contact.JobTitle", 100);
+        FullName = Guard.NotEmpty(fullName, CustomerContactFields.FullName);
+        Email = Guard.NotEmpty(email, CustomerContactFields.Email).ToLowerInvariant();
+        Phone = Guard.Optional(phone, CustomerContactFields.Phone);
+        JobTitle = Guard.Optional(jobTitle, CustomerContactFields.JobTitle);
         IsPrimary = isPrimary;
     }
 

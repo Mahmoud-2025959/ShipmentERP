@@ -12,6 +12,9 @@ using ShipmentERP.Domain.Shipments;
 using ShipmentERP.Domain.Vendors;
 using ShipmentERP.Infrastructure.Identity;
 using ShipmentERP.Infrastructure.Persistence.Outbox;
+using ShipmentERP.Domain.Procurement;
+using ShipmentERP.Domain.Finance;
+using ShipmentERP.Domain.Notifications;
 
 namespace ShipmentERP.Infrastructure.Persistence;
 
@@ -40,14 +43,21 @@ public sealed class AppDbContext : IdentityDbContext<ApplicationUser, Applicatio
 
     public DbSet<ApprovalPolicy> ApprovalPolicies => Set<ApprovalPolicy>();
     public DbSet<ApprovalRequest> ApprovalRequests => Set<ApprovalRequest>();
+    public DbSet<PurchaseRequest> PurchaseRequests => Set<PurchaseRequest>();
+    public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+    public DbSet<CustomerInvoice> CustomerInvoices => Set<CustomerInvoice>();
+    public DbSet<VendorInvoice> VendorInvoices => Set<VendorInvoice>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Expense> Expenses => Set<Expense>();
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
-        configurationBuilder.Properties<decimal>().HavePrecision(18, 2);
-        configurationBuilder.Properties<string>().HaveMaxLength(256);
+        configurationBuilder.Properties<decimal>().HavePrecision(ColumnTypes.MoneyPrecision, ColumnTypes.MoneyScale);
+        configurationBuilder.Properties<string>().HaveMaxLength(ColumnTypes.DefaultStringMaxLength);
     }
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -77,18 +87,18 @@ public sealed class AppDbContext : IdentityDbContext<ApplicationUser, Applicatio
     {
         builder.Entity<ApplicationUser>(b =>
         {
-            b.ToTable("Users", Schemas.Identity);
-            b.Property(u => u.FullName).HasMaxLength(150).IsRequired();
+            b.ToTable(Tables.Users, Schemas.Identity);
+            b.Property(u => u.FullName).HasMaxLength(FieldLengths.PersonName).IsRequired();
         });
         builder.Entity<ApplicationRole>(b =>
         {
-            b.ToTable("Roles", Schemas.Identity);
-            b.Property(r => r.Description).HasMaxLength(500);
+            b.ToTable(Tables.Roles, Schemas.Identity);
+            b.Property(r => r.Description).HasMaxLength(FieldLengths.Description);
         });
-        builder.Entity<IdentityUserRole<Guid>>().ToTable("UserRoles", Schemas.Identity);
-        builder.Entity<IdentityUserClaim<Guid>>().ToTable("UserClaims", Schemas.Identity);
-        builder.Entity<IdentityUserLogin<Guid>>().ToTable("UserLogins", Schemas.Identity);
-        builder.Entity<IdentityUserToken<Guid>>().ToTable("UserTokens", Schemas.Identity);
-        builder.Entity<IdentityRoleClaim<Guid>>().ToTable("RoleClaims", Schemas.Identity);
+        builder.Entity<IdentityUserRole<Guid>>().ToTable(Tables.UserRoles, Schemas.Identity);
+        builder.Entity<IdentityUserClaim<Guid>>().ToTable(Tables.UserClaims, Schemas.Identity);
+        builder.Entity<IdentityUserLogin<Guid>>().ToTable(Tables.UserLogins, Schemas.Identity);
+        builder.Entity<IdentityUserToken<Guid>>().ToTable(Tables.UserTokens, Schemas.Identity);
+        builder.Entity<IdentityRoleClaim<Guid>>().ToTable(Tables.RoleClaims, Schemas.Identity);
     }
 }

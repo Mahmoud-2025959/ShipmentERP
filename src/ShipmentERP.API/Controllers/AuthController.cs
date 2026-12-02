@@ -9,10 +9,10 @@ namespace ShipmentERP.API.Controllers;
 public sealed class AuthController : ApiControllerBase
 {
     [AllowAnonymous]
-    [HttpPost("login")]
+    [HttpPost(ApiRoutes.Login)]
     public Task<AuthResult> Login(LoginCommand command, CancellationToken ct) => Sender.Send(command, ct);
 
-    [HttpGet("me")]
+    [HttpGet(ApiRoutes.Me)]
     public IActionResult Me([FromServices] ICurrentUser user) => Ok(new
     {
         user.UserId,
@@ -22,7 +22,7 @@ public sealed class AuthController : ApiControllerBase
         Permissions = User.FindAll(Permissions.ClaimType).Select(c => c.Value)
     });
 
-    [HttpGet("users")]
+    [HttpGet(ApiRoutes.Users)]
     [Authorize(Policy = Permissions.AdminUsers)]
     public Task<IReadOnlyList<UserSummary>> Users([FromServices] IIdentityService identity, CancellationToken ct) =>
         identity.GetUsersAsync(ct);

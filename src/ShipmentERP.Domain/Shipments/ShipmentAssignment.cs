@@ -19,8 +19,8 @@ public sealed class ShipmentAssignment : Entity
     {
         ShipmentId = shipmentId;
         CarrierVendorId = carrierVendorId;
-        DriverId = Guard.NotEmpty(driverId, "Assignment.DriverId");
-        VehiclePlate = Guard.Optional(vehiclePlate, "Assignment.VehiclePlate", 20);
+        DriverId = Guard.NotEmpty(driverId, ShipmentAssignmentFields.DriverId);
+        VehiclePlate = Guard.Optional(vehiclePlate, ShipmentAssignmentFields.VehiclePlate);
         AssignedAtUtc = assignedAtUtc;
         IsActive = true;
     }

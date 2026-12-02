@@ -35,7 +35,7 @@ internal sealed class ApprovalWorkflow : IApprovalWorkflow
         CancellationToken cancellationToken)
     {
         var requesterId = _currentUser.UserId
-            ?? throw new ForbiddenAccessException("Only an authenticated user can submit documents for approval.");
+            ?? throw new ForbiddenAccessException(AccessErrors.AuthenticationRequired);
 
         var policy = await _db.ApprovalPolicies
             .Where(p => p.IsActive && p.DocumentType == documentType && p.MinAmount <= amount && (p.MaxAmount == null || amount < p.MaxAmount))

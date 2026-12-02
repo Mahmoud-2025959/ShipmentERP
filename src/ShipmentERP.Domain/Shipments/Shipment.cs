@@ -43,13 +43,13 @@ public sealed class Shipment : AuditableEntity
         SalesOrder order, string number, DateOnly plannedPickupDate, DateOnly plannedDeliveryDate, DateTime nowUtc)
     {
         if (order.Status != SalesOrderStatus.Confirmed)
-            throw new BusinessRuleException("Shipment.OrderNotConfirmed", "A shipment can only be created from a confirmed sales order.");
+            throw new BusinessRuleException(ShipmentErrors.OrderNotConfirmed);
         if (plannedDeliveryDate < plannedPickupDate)
-            throw new BusinessRuleException("Shipment.InvalidDates", "Planned delivery cannot be before planned pickup.");
+            throw new BusinessRuleException(ShipmentErrors.InvalidDates);
 
         var shipment = new Shipment
         {
-            Number = Guard.NotEmpty(number, "Shipment.Number", 30),
+            Number = Guard.NotEmpty(number, ShipmentFields.Number),
             SalesOrderId = order.Id,
             CustomerId = order.CustomerId,
             Origin = order.Origin with { },
@@ -61,7 +61,7 @@ public sealed class Shipment : AuditableEntity
         };
 
         order.StartFulfillment();
-        shipment.Track(ShipmentStatus.Created, null, $"Created from sales order {order.Number}", nowUtc);
+        shipment.Track(ShipmentStatus.Created, null, ShipmentTrackingNotes.CreatedFromOrder(order.Number), nowUtc);
         shipment.Raise(new ShipmentCreated(shipment.Id, shipment.Number, order.Id, shipment.CustomerId));
         return shipment;
     }
@@ -70,14 +70,14 @@ public sealed class Shipment : AuditableEntity
     public void AllocateWarehouse(Guid warehouseId)
     {
         if (Status is not (ShipmentStatus.Created or ShipmentStatus.AwaitingCarrier or ShipmentStatus.Scheduled))
-            throw new BusinessRuleException("Shipment.InvalidStatus", "Warehouse can only be allocated before dispatch.");
-        OriginWarehouseId = Guard.NotEmpty(warehouseId, "Shipment.WarehouseId");
+            throw new BusinessRuleException(ShipmentErrors.WarehouseAfterDispatch);
+        OriginWarehouseId = Guard.NotEmpty(warehouseId, ShipmentFields.OriginWarehouseId);
     }
 
     /// <summary>No own fleet capacity: Procurement must source an external carrier.</summary>
     public void RequireExternalCarrier(string reason, DateTime nowUtc)
     {
-        MoveTo(ShipmentStatus.AwaitingCarrier, null, Guard.NotEmpty(reason, "Shipment.Reason", 500), nowUtc);
+        MoveTo(ShipmentStatus.AwaitingCarrier, null, Guard.NotEmpty(reason, ShipmentFields.ExternalCarrierReason), nowUtc);
         RequiresExternalCarrier = true;
         Raise(new ShipmentRequiresExternalCarrier(Id, Number, Origin.City, Destination.City, Cargo.WeightKg, PlannedPickupDate));
     }
@@ -85,7 +85,7 @@ public sealed class Shipment : AuditableEntity
     public ShipmentAssignment Assign(Guid? carrierVendorId, Guid driverId, string? vehiclePlate, DateTime nowUtc)
     {
         if (RequiresExternalCarrier && carrierVendorId is null)
-            throw new BusinessRuleException("Shipment.CarrierRequired", "This shipment requires an external carrier.");
+            throw new BusinessRuleException(ShipmentErrors.CarrierRequired);
 
         var previous = ActiveAssignment;
         previous?.Release(nowUtc);
@@ -93,7 +93,7 @@ public sealed class Shipment : AuditableEntity
         var assignment = new ShipmentAssignment(Id, carrierVendorId, driverId, vehiclePlate, nowUtc);
         _assignments.Add(assignment);
 
-        MoveTo(ShipmentStatus.Scheduled, null, previous is null ? "Carrier and driver assigned" : "Re-assigned", nowUtc);
+        MoveTo(ShipmentStatus.Scheduled, null, previous is null ? ShipmentTrackingNotes.Assigned : ShipmentTrackingNotes.Reassigned, nowUtc);
         Raise(new ShipmentAssigned(Id, Number, carrierVendorId, driverId, previous?.DriverId));
         return assignment;
     }
@@ -101,27 +101,27 @@ public sealed class Shipment : AuditableEntity
     public void Dispatch(string? location, DateTime nowUtc)
     {
         if (ActiveAssignment is null)
-            throw new BusinessRuleException("Shipment.NotAssigned", "Assign a driver before dispatching.");
+            throw new BusinessRuleException(ShipmentErrors.NotAssigned);
         if (OriginWarehouseId is null)
-            throw new BusinessRuleException("Shipment.NoWarehouse", "Allocate an origin warehouse before dispatching.");
+            throw new BusinessRuleException(ShipmentErrors.NoWarehouse);
 
-        MoveTo(ShipmentStatus.Dispatched, location, "Dispatched from warehouse", nowUtc);
+        MoveTo(ShipmentStatus.Dispatched, location, ShipmentTrackingNotes.Dispatched, nowUtc);
         DispatchedAtUtc = nowUtc;
         Raise(new ShipmentDispatched(Id, Number, OriginWarehouseId.Value, nowUtc));
     }
 
     public void MarkInTransit(string? location, string? note, DateTime nowUtc)
     {
-        MoveTo(ShipmentStatus.InTransit, location, note ?? "In transit", nowUtc);
+        MoveTo(ShipmentStatus.InTransit, location, note ?? ShipmentTrackingNotes.InTransit, nowUtc);
         DelayReason = null;
     }
 
     public void MarkOutForDelivery(string? location, DateTime nowUtc) =>
-        MoveTo(ShipmentStatus.OutForDelivery, location, "Out for delivery", nowUtc);
+        MoveTo(ShipmentStatus.OutForDelivery, location, ShipmentTrackingNotes.OutForDelivery, nowUtc);
 
     public void ReportDelay(string reason, string? location, DateOnly? newPlannedDeliveryDate, DateTime nowUtc)
     {
-        var text = Guard.NotEmpty(reason, "Shipment.DelayReason", 500);
+        var text = Guard.NotEmpty(reason, ShipmentFields.DelayReason);
         MoveTo(ShipmentStatus.Delayed, location, text, nowUtc);
         DelayReason = text;
 
@@ -133,11 +133,11 @@ public sealed class Shipment : AuditableEntity
 
     public void ConfirmDelivery(string receivedByName, string? proofOfDeliveryReference, string? location, DateTime nowUtc)
     {
-        var receiver = Guard.NotEmpty(receivedByName, "Shipment.ReceivedBy", 150);
-        MoveTo(ShipmentStatus.Delivered, location, $"Delivered, received by {receiver}", nowUtc);
+        var receiver = Guard.NotEmpty(receivedByName, ShipmentFields.ReceivedByName);
+        MoveTo(ShipmentStatus.Delivered, location, ShipmentTrackingNotes.Delivered(receiver), nowUtc);
 
         ReceivedByName = receiver;
-        ProofOfDeliveryReference = Guard.Optional(proofOfDeliveryReference, "Shipment.ProofOfDelivery", 200);
+        ProofOfDeliveryReference = Guard.Optional(proofOfDeliveryReference, ShipmentFields.ProofOfDeliveryReference);
         DeliveredAtUtc = nowUtc;
         ActiveAssignment?.Release(nowUtc);
 
@@ -146,7 +146,7 @@ public sealed class Shipment : AuditableEntity
 
     public void Cancel(string reason, DateTime nowUtc)
     {
-        var text = Guard.NotEmpty(reason, "Shipment.CancellationReason", 500);
+        var text = Guard.NotEmpty(reason, ShipmentFields.CancellationReason);
         MoveTo(ShipmentStatus.Cancelled, null, text, nowUtc);
         CancellationReason = text;
         ActiveAssignment?.Release(nowUtc);
@@ -155,7 +155,7 @@ public sealed class Shipment : AuditableEntity
     private void MoveTo(ShipmentStatus target, string? location, string? note, DateTime nowUtc)
     {
         if (!ShipmentLifecycle.CanMove(Status, target))
-            throw new BusinessRuleException("Shipment.InvalidTransition", $"Shipment cannot move from {Status} to {target}.");
+            throw new BusinessRuleException(ShipmentErrors.InvalidTransition(Status, target));
 
         var from = Status;
         Status = target;

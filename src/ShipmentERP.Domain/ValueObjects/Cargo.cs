@@ -15,13 +15,13 @@ public sealed record Cargo
     public static Cargo Create(string description, decimal weightKg, decimal volumeCbm, int pieces)
     {
         if (pieces <= 0)
-            throw new BusinessRuleException("Validation.Cargo.Pieces", "Cargo must have at least one piece.");
+            throw new BusinessRuleException(ValidationErrors.MustBePositive(CargoFields.Pieces.Name));
 
         return new Cargo
         {
-            Description = Guard.NotEmpty(description, "Cargo.Description", 500),
-            WeightKg = Guard.Positive(weightKg, "Cargo.WeightKg"),
-            VolumeCbm = Guard.NotNegative(volumeCbm, "Cargo.VolumeCbm"),
+            Description = Guard.NotEmpty(description, CargoFields.Description),
+            WeightKg = Guard.Positive(weightKg, CargoFields.WeightKg),
+            VolumeCbm = Guard.NotNegative(volumeCbm, CargoFields.VolumeCbm),
             Pieces = pieces
         };
     }

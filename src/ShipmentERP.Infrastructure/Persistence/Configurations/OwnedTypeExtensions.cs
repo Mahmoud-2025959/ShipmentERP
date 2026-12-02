@@ -13,10 +13,10 @@ internal static class OwnedTypeExtensions
     {
         builder.OwnsOne(navigation, a =>
         {
-            a.Property(p => p.Line1).HasColumnName($"{prefix}Line1").HasMaxLength(200).IsRequired();
-            a.Property(p => p.City).HasColumnName($"{prefix}City").HasMaxLength(100).IsRequired();
-            a.Property(p => p.Country).HasColumnName($"{prefix}Country").HasMaxLength(100).IsRequired();
-            a.Property(p => p.PostalCode).HasColumnName($"{prefix}PostalCode").HasMaxLength(20);
+            a.Property(p => p.Line1).HasColumnName(prefix + nameof(Address.Line1)).HasMaxLength(AddressFields.Line1.MaxLength).IsRequired();
+            a.Property(p => p.City).HasColumnName(prefix + nameof(Address.City)).HasMaxLength(AddressFields.City.MaxLength).IsRequired();
+            a.Property(p => p.Country).HasColumnName(prefix + nameof(Address.Country)).HasMaxLength(AddressFields.Country.MaxLength).IsRequired();
+            a.Property(p => p.PostalCode).HasColumnName(prefix + nameof(Address.PostalCode)).HasMaxLength(AddressFields.PostalCode.MaxLength);
         });
         builder.Navigation(navigation).IsRequired();
         return builder;
@@ -28,10 +28,13 @@ internal static class OwnedTypeExtensions
     {
         builder.OwnsOne(navigation, c =>
         {
-            c.Property(p => p.Description).HasColumnName("CargoDescription").HasMaxLength(500).IsRequired();
-            c.Property(p => p.WeightKg).HasColumnName("CargoWeightKg").HasPrecision(12, 3);
-            c.Property(p => p.VolumeCbm).HasColumnName("CargoVolumeCbm").HasPrecision(12, 3);
-            c.Property(p => p.Pieces).HasColumnName("CargoPieces");
+            c.Property(p => p.Description).HasColumnName(ColumnPrefixes.Cargo + nameof(Cargo.Description))
+                .HasMaxLength(CargoFields.Description.MaxLength).IsRequired();
+            c.Property(p => p.WeightKg).HasColumnName(ColumnPrefixes.Cargo + nameof(Cargo.WeightKg))
+                .HasPrecision(ColumnTypes.MeasurePrecision, ColumnTypes.MeasureScale);
+            c.Property(p => p.VolumeCbm).HasColumnName(ColumnPrefixes.Cargo + nameof(Cargo.VolumeCbm))
+                .HasPrecision(ColumnTypes.MeasurePrecision, ColumnTypes.MeasureScale);
+            c.Property(p => p.Pieces).HasColumnName(ColumnPrefixes.Cargo + nameof(Cargo.Pieces));
         });
         builder.Navigation(navigation).IsRequired();
         return builder;

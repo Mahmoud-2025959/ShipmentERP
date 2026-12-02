@@ -12,7 +12,7 @@ public sealed class CustomersController : ApiControllerBase
     [Authorize(Policy = Permissions.CustomersRead)]
     public Task<PagedResult<CustomerListItemDto>> List([FromQuery] GetCustomersQuery query, CancellationToken ct) => Sender.Send(query, ct);
 
-    [HttpGet("{id:guid}")]
+    [HttpGet(ApiRoutes.Id)]
     [Authorize(Policy = Permissions.CustomersRead)]
     public Task<CustomerDetailsDto> Get(Guid id, CancellationToken ct) => Sender.Send(new GetCustomerQuery(id), ct);
 
@@ -24,7 +24,7 @@ public sealed class CustomersController : ApiControllerBase
         return CreatedAtAction(nameof(Get), new { id = result.Id }, result);
     }
 
-    [HttpPut("{id:guid}")]
+    [HttpPut(ApiRoutes.Id)]
     [Authorize(Policy = Permissions.CustomersWrite)]
     public async Task<IActionResult> Update(Guid id, UpdateCustomerRequest body, CancellationToken ct)
     {
@@ -32,12 +32,12 @@ public sealed class CustomersController : ApiControllerBase
         return NoContent();
     }
 
-    [HttpPost("{id:guid}/contacts")]
+    [HttpPost(ApiRoutes.Contacts)]
     [Authorize(Policy = Permissions.CustomersWrite)]
     public Task<CreatedResponse> AddContact(Guid id, ContactInput contact, CancellationToken ct) =>
         Sender.Send(new AddCustomerContactCommand(id, contact), ct);
 
-    [HttpPost("{id:guid}/activate")]
+    [HttpPost(ApiRoutes.Activate)]
     [Authorize(Policy = Permissions.CustomersWrite)]
     public async Task<IActionResult> Activate(Guid id, CancellationToken ct)
     {
@@ -45,7 +45,7 @@ public sealed class CustomersController : ApiControllerBase
         return NoContent();
     }
 
-    [HttpPost("{id:guid}/deactivate")]
+    [HttpPost(ApiRoutes.Deactivate)]
     [Authorize(Policy = Permissions.CustomersWrite)]
     public async Task<IActionResult> Deactivate(Guid id, CancellationToken ct)
     {

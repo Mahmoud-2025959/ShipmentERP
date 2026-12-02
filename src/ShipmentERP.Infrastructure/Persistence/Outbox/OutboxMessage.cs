@@ -7,6 +7,8 @@ namespace ShipmentERP.Infrastructure.Persistence.Outbox;
 /// </summary>
 public sealed class OutboxMessage
 {
+    public const int TypeMaxLength = 500;
+
     public Guid Id { get; set; }
     public string Type { get; set; } = default!;
     public string Content { get; set; } = default!;

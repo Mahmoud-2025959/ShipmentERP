@@ -24,14 +24,14 @@ public sealed class Vendor : AuditableEntity
     {
         var vendor = new Vendor
         {
-            Code = Guard.NotEmpty(code, "Vendor.Code", 20).ToUpperInvariant(),
-            Name = Guard.NotEmpty(name, "Vendor.Name"),
+            Code = Guard.NotEmpty(code, VendorFields.Code).ToUpperInvariant(),
+            Name = Guard.NotEmpty(name, VendorFields.Name),
             Type = type,
             Status = VendorStatus.PendingApproval,
-            Email = Guard.NotEmpty(email, "Vendor.Email", 256).ToLowerInvariant(),
-            Phone = Guard.Optional(phone, "Vendor.Phone", 30),
-            TaxNumber = Guard.Optional(taxNumber, "Vendor.TaxNumber", 50),
-            Address = address ?? throw new BusinessRuleException("Validation.Vendor.Address", "Address is required.")
+            Email = Guard.NotEmpty(email, VendorFields.Email).ToLowerInvariant(),
+            Phone = Guard.Optional(phone, VendorFields.Phone),
+            TaxNumber = Guard.Optional(taxNumber, VendorFields.TaxNumber),
+            Address = Guard.NotNull(address, VendorFields.Address)
         };
 
         vendor.Raise(new VendorRegistered(vendor.Id, vendor.Code, vendor.Type));
@@ -48,7 +48,7 @@ public sealed class Vendor : AuditableEntity
     public void Block(string reason)
     {
         Status = VendorStatus.Blocked;
-        BlockReason = Guard.NotEmpty(reason, "Vendor.BlockReason", 500);
+        BlockReason = Guard.NotEmpty(reason, VendorFields.BlockReason);
     }
 
     public bool IsCarrier => Type == VendorType.Carrier;
@@ -56,7 +56,7 @@ public sealed class Vendor : AuditableEntity
     public void EnsureCanReceiveOrders()
     {
         if (Status != VendorStatus.Approved)
-            throw new BusinessRuleException("Vendor.NotApproved", $"Vendor {Code} is not approved.");
+            throw new BusinessRuleException(VendorErrors.NotApproved(Code));
     }
 }
 

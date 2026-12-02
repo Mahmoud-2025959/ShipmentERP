@@ -39,7 +39,7 @@ public class ShipmentTests
 
         var act = () => Shipment.CreateFromSalesOrder(order, "SH-2", TestData.Today, TestData.Today, TestData.Now);
 
-        act.Should().Throw<BusinessRuleException>().Which.Code.Should().Be("Shipment.OrderNotConfirmed");
+        act.Should().Throw<BusinessRuleException>().Which.Error.Should().Be(ShipmentErrors.OrderNotConfirmed);
     }
 
     [Fact] // ERP-04
@@ -76,7 +76,7 @@ public class ShipmentTests
 
         var act = () => shipment.Assign(null, DriverId, null, TestData.Now);
 
-        act.Should().Throw<BusinessRuleException>().Which.Code.Should().Be("Shipment.CarrierRequired");
+        act.Should().Throw<BusinessRuleException>().Which.Error.Should().Be(ShipmentErrors.CarrierRequired);
         shipment.DomainEvents.Should().Contain(e => e is ShipmentRequiresExternalCarrier);
     }
 
@@ -88,7 +88,7 @@ public class ShipmentTests
 
         var act = () => shipment.Dispatch("Alexandria hub", TestData.Now);
 
-        act.Should().Throw<BusinessRuleException>().Which.Code.Should().Be("Shipment.NotAssigned");
+        act.Should().Throw<BusinessRuleException>().Which.Error.Should().Be(ShipmentErrors.NotAssigned);
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public class ShipmentTests
 
         var act = () => shipment.ConfirmDelivery("Ahmed", null, null, TestData.Now);
 
-        act.Should().Throw<BusinessRuleException>().Which.Code.Should().Be("Shipment.InvalidTransition");
+        act.Should().Throw<BusinessRuleException>().Which.Error.Should().Be(ShipmentErrors.InvalidTransition(ShipmentStatus.Created, ShipmentStatus.Delivered));
     }
 
     [Fact] // ERP-05, ERP-06, ERP-07, ERP-13

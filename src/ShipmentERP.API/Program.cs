@@ -6,6 +6,7 @@ using ShipmentERP.Application;
 using ShipmentERP.Application.Common.Interfaces;
 using ShipmentERP.Infrastructure;
 using ShipmentERP.Infrastructure.Persistence.Seed;
+using ShipmentERP.API.Controllers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,8 +22,10 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
 builder.Services.AddJwtAuthentication(builder.Configuration);
+builder.Services.AddPermissionAuthorization();
 
 builder.Services.AddProblemDetails();
+builder.Services.AddProblemDetailsMappers();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 builder.Services
@@ -30,11 +33,8 @@ builder.Services
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerWithJwt();
-
-builder.Services.AddCors(options => options.AddPolicy("frontend", policy => policy
-    .WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? new[] { "http://localhost:4200" })
-    .AllowAnyHeader()
-    .AllowAnyMethod()));
+builder.Services.AddFrontendCors(builder.Configuration);
+builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
@@ -51,12 +51,12 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseCors("frontend");
+app.UseCors(CorsSettings.FrontendPolicy);
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapGet("/health", () => Results.Ok(new { status = "Healthy" })).AllowAnonymous();
+app.MapHealthChecks(ApiRoutes.Health).AllowAnonymous();
 
 app.Run();
 

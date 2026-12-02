@@ -6,6 +6,9 @@ namespace ShipmentERP.Domain.Sales;
 
 public sealed class Quotation : AuditableEntity
 {
+    public const decimal MinTaxRate = 0m;
+    public const decimal MaxTaxRate = 1m;
+
     private readonly List<QuotationLine> _lines = new();
 
     public string Number { get; private set; } = default!;
@@ -30,16 +33,16 @@ public sealed class Quotation : AuditableEntity
     public static Quotation CreateFor(ShipmentRequest request, string number, string currency, DateOnly validUntil, decimal taxRate)
     {
         if (request.Status == ShipmentRequestStatus.Cancelled)
-            throw new BusinessRuleException("ShipmentRequest.Cancelled", "Cannot quote a cancelled request.");
-        if (taxRate is < 0 or > 1)
-            throw new BusinessRuleException("Validation.Quotation.TaxRate", "Tax rate must be between 0 and 1.");
+            throw new BusinessRuleException(ShipmentRequestErrors.Cancelled);
+        if (taxRate is < MinTaxRate or > MaxTaxRate)
+            throw new BusinessRuleException(ValidationErrors.OutOfRange(QuotationFields.TaxRate.Name, MinTaxRate, MaxTaxRate));
 
         var quotation = new Quotation
         {
-            Number = Guard.NotEmpty(number, "Quotation.Number", 30),
+            Number = Guard.NotEmpty(number, QuotationFields.Number),
             ShipmentRequestId = request.Id,
             CustomerId = request.CustomerId,
-            Currency = Guard.NotEmpty(currency, "Quotation.Currency", 3).ToUpperInvariant(),
+            Currency = Guard.NotEmpty(currency, QuotationFields.Currency).ToUpperInvariant(),
             ValidUntil = validUntil,
             TaxRate = taxRate,
             Status = QuotationStatus.Draft
@@ -62,7 +65,7 @@ public sealed class Quotation : AuditableEntity
     {
         EnsureEditable();
         var line = _lines.SingleOrDefault(l => l.Id == lineId)
-            ?? throw new BusinessRuleException("Quotation.LineNotFound", "Quotation line not found.");
+            ?? throw new BusinessRuleException(QuotationErrors.LineNotFound);
         _lines.Remove(line);
         Recalculate();
     }
@@ -71,9 +74,9 @@ public sealed class Quotation : AuditableEntity
     {
         EnsureEditable();
         if (_lines.Count == 0)
-            throw new BusinessRuleException("Quotation.NoLines", "A quotation must have at least one line before submission.");
+            throw new BusinessRuleException(QuotationErrors.NoLines);
         if (ValidUntil < today)
-            throw new BusinessRuleException("Quotation.Expired", "Quotation validity date has passed.");
+            throw new BusinessRuleException(QuotationErrors.Expired);
 
         Status = QuotationStatus.PendingApproval;
         RejectionReason = null;
@@ -82,36 +85,36 @@ public sealed class Quotation : AuditableEntity
 
     public void Approve()
     {
-        EnsureStatus(QuotationStatus.PendingApproval, "approve");
+        EnsureStatus(QuotationStatus.PendingApproval, QuotationOperation.Approve);
         Status = QuotationStatus.Approved;
         Raise(new QuotationApproved(Id, Number, CustomerId));
     }
 
     public void Reject(string reason)
     {
-        EnsureStatus(QuotationStatus.PendingApproval, "reject");
+        EnsureStatus(QuotationStatus.PendingApproval, QuotationOperation.Reject);
         Status = QuotationStatus.Rejected;
-        RejectionReason = Guard.NotEmpty(reason, "Quotation.RejectionReason", 1000);
+        RejectionReason = Guard.NotEmpty(reason, QuotationFields.RejectionReason);
         Raise(new QuotationRejected(Id, Number, CustomerId, RejectionReason));
     }
 
     /// <summary>A rejected quotation can be reworked and submitted again.</summary>
     public void Revise()
     {
-        EnsureStatus(QuotationStatus.Rejected, "revise");
+        EnsureStatus(QuotationStatus.Rejected, QuotationOperation.Revise);
         Status = QuotationStatus.Draft;
     }
 
     public void Cancel()
     {
         if (Status is QuotationStatus.ConvertedToOrder or QuotationStatus.Cancelled)
-            throw new BusinessRuleException("Quotation.InvalidStatus", $"Cannot cancel a quotation in status {Status}.");
+            throw new BusinessRuleException(QuotationErrors.InvalidStatus(QuotationOperation.Cancel, Status));
         Status = QuotationStatus.Cancelled;
     }
 
     internal void MarkConverted(Guid salesOrderId)
     {
-        EnsureStatus(QuotationStatus.Approved, "convert");
+        EnsureStatus(QuotationStatus.Approved, QuotationOperation.Convert);
         Status = QuotationStatus.ConvertedToOrder;
         SalesOrderId = salesOrderId;
     }
@@ -126,12 +129,12 @@ public sealed class Quotation : AuditableEntity
     private void EnsureEditable()
     {
         if (Status != QuotationStatus.Draft)
-            throw new BusinessRuleException("Quotation.NotEditable", $"Quotation is {Status} and cannot be changed.");
+            throw new BusinessRuleException(QuotationErrors.NotEditable(Status));
     }
 
-    private void EnsureStatus(QuotationStatus expected, string action)
+    private void EnsureStatus(QuotationStatus expected, QuotationOperation operation)
     {
         if (Status != expected)
-            throw new BusinessRuleException("Quotation.InvalidStatus", $"Cannot {action} a quotation in status {Status}.");
+            throw new BusinessRuleException(QuotationErrors.InvalidStatus(operation, Status));
     }
 }

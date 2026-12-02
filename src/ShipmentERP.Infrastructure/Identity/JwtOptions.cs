@@ -1,16 +1,35 @@
+using ShipmentERP.Infrastructure.Configuration;
+
 namespace ShipmentERP.Infrastructure.Identity;
 
+/// <summary>The "Jwt" configuration section. All values come from configuration (appsettings, user-secrets, environment).</summary>
 public sealed class JwtOptions
 {
     public const string SectionName = "Jwt";
 
-    public string Issuer { get; set; } = "ShipmentERP";
-    public string Audience { get; set; } = "ShipmentERP.Clients";
+    /// <summary>Minimum key length for HMAC-SHA256 (256 bits).</summary>
+    public const int MinSigningKeyLength = 32;
 
-    /// <summary>HMAC-SHA256 key, at least 32 characters. Comes from user-secrets / environment in real deployments.</summary>
-    public string SigningKey { get; set; } = default!;
+    public string Issuer { get; set; } = string.Empty;
+    public string Audience { get; set; } = string.Empty;
 
-    public int ExpiryMinutes { get; set; } = 120;
+    /// <summary>HMAC-SHA256 key. Comes from user-secrets / environment in real deployments.</summary>
+    public string SigningKey { get; set; } = string.Empty;
+
+    public int ExpiryMinutes { get; set; }
+
+    /// <summary>Fails start-up with a clear message instead of issuing tokens nobody can validate.</summary>
+    public void Validate()
+    {
+        if (string.IsNullOrWhiteSpace(Issuer))
+            throw new InvalidOperationException(ConfigurationErrors.MissingValue(SectionName, nameof(Issuer)));
+        if (string.IsNullOrWhiteSpace(Audience))
+            throw new InvalidOperationException(ConfigurationErrors.MissingValue(SectionName, nameof(Audience)));
+        if (string.IsNullOrWhiteSpace(SigningKey) || SigningKey.Length < MinSigningKeyLength)
+            throw new InvalidOperationException(ConfigurationErrors.TooShort(SectionName, nameof(SigningKey), MinSigningKeyLength));
+        if (ExpiryMinutes <= 0)
+            throw new InvalidOperationException(ConfigurationErrors.MissingValue(SectionName, nameof(ExpiryMinutes)));
+    }
 }
 
 /// <summary>Claim names used in issued tokens (short JWT names, inbound claim mapping is disabled).</summary>

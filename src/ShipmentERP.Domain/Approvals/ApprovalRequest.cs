@@ -38,10 +38,10 @@ public sealed class ApprovalRequest : AuditableEntity
         var request = new ApprovalRequest
         {
             DocumentType = documentType,
-            DocumentId = Guard.NotEmpty(documentId, "ApprovalRequest.DocumentId"),
-            DocumentNumber = Guard.NotEmpty(documentNumber, "ApprovalRequest.DocumentNumber", 30),
+            DocumentId = Guard.NotEmpty(documentId, ApprovalRequestFields.DocumentId),
+            DocumentNumber = Guard.NotEmpty(documentNumber, ApprovalRequestFields.DocumentNumber),
             Amount = amount,
-            Currency = Guard.NotEmpty(currency, "ApprovalRequest.Currency", 3),
+            Currency = Guard.NotEmpty(currency, ApprovalRequestFields.Currency),
             PolicyId = policy.Id,
             RequiredRole = policy.RequiredRole,
             ApproverDepartmentId = policy.ApproverDepartmentId,
@@ -66,7 +66,7 @@ public sealed class ApprovalRequest : AuditableEntity
 
     public void Reject(Guid approverUserId, string comment, DateTime nowUtc)
     {
-        var reason = Guard.NotEmpty(comment, "ApprovalRequest.Comment", 1000);
+        var reason = Guard.NotEmpty(comment, ApprovalRequestFields.DecisionComment);
         Decide(approverUserId, reason, nowUtc);
         Status = ApprovalStatus.Rejected;
         _history.Add(new ApprovalHistory(Id, ApprovalAction.Rejected, approverUserId, reason, nowUtc));
@@ -76,12 +76,12 @@ public sealed class ApprovalRequest : AuditableEntity
     private void Decide(Guid approverUserId, string? comment, DateTime nowUtc)
     {
         if (Status != ApprovalStatus.Pending)
-            throw new BusinessRuleException("Approval.AlreadyDecided", $"Approval request is already {Status}.");
+            throw new BusinessRuleException(ApprovalRequestErrors.AlreadyDecided(Status));
         if (approverUserId == RequestedByUserId)
-            throw new BusinessRuleException("Approval.SelfApproval", "The requester cannot decide on their own request.");
+            throw new BusinessRuleException(ApprovalRequestErrors.SelfApproval);
 
         DecidedByUserId = approverUserId;
         DecidedAtUtc = nowUtc;
-        DecisionComment = Guard.Optional(comment, "ApprovalRequest.Comment", 1000);
+        DecisionComment = Guard.Optional(comment, ApprovalRequestFields.DecisionComment);
     }
 }

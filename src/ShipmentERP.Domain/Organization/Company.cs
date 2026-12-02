@@ -12,8 +12,8 @@ public sealed class Company : AuditableEntity
 
     public static Company Create(string name, string baseCurrency, string? taxNumber = null) => new()
     {
-        Name = Guard.NotEmpty(name, "Company.Name"),
-        BaseCurrency = Guard.NotEmpty(baseCurrency, "Company.BaseCurrency", 3).ToUpperInvariant(),
-        TaxNumber = Guard.Optional(taxNumber, "Company.TaxNumber", 50)
+        Name = Guard.NotEmpty(name, CompanyFields.Name),
+        BaseCurrency = Guard.NotEmpty(baseCurrency, CompanyFields.BaseCurrency).ToUpperInvariant(),
+        TaxNumber = Guard.Optional(taxNumber, CompanyFields.TaxNumber)
     };
 }

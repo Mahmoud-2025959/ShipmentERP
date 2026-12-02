@@ -24,17 +24,17 @@ public sealed class ApprovalPolicy : AuditableEntity
         string name, ApprovableDocumentType documentType, decimal minAmount, decimal? maxAmount,
         string requiredRole, Guid? approverDepartmentId = null)
     {
-        Guard.NotNegative(minAmount, "ApprovalPolicy.MinAmount");
+        Guard.NotNegative(minAmount, ApprovalPolicyFields.MinAmount);
         if (maxAmount.HasValue && maxAmount.Value <= minAmount)
-            throw new BusinessRuleException("Validation.ApprovalPolicy.MaxAmount", "Max amount must be greater than min amount.");
+            throw new BusinessRuleException(ApprovalPolicyErrors.InvalidAmountRange);
 
         return new ApprovalPolicy
         {
-            Name = Guard.NotEmpty(name, "ApprovalPolicy.Name", 150),
+            Name = Guard.NotEmpty(name, ApprovalPolicyFields.Name),
             DocumentType = documentType,
             MinAmount = minAmount,
             MaxAmount = maxAmount,
-            RequiredRole = Guard.NotEmpty(requiredRole, "ApprovalPolicy.RequiredRole", 100),
+            RequiredRole = Guard.NotEmpty(requiredRole, ApprovalPolicyFields.RequiredRole),
             ApproverDepartmentId = approverDepartmentId,
             IsActive = true
         };

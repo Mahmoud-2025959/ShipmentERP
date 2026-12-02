@@ -6,6 +6,9 @@ using ShipmentERP.Domain.Organization;
 using ShipmentERP.Domain.Sales;
 using ShipmentERP.Domain.Shipments;
 using ShipmentERP.Domain.Vendors;
+using ShipmentERP.Domain.Procurement;
+using ShipmentERP.Domain.Finance;
+using ShipmentERP.Domain.Notifications;
 
 namespace ShipmentERP.Application.Common.Interfaces;
 
@@ -39,6 +42,19 @@ public interface IApplicationDbContext
     // Approvals
     DbSet<ApprovalPolicy> ApprovalPolicies { get; }
     DbSet<ApprovalRequest> ApprovalRequests { get; }
+
+    // Procurement
+    DbSet<PurchaseRequest> PurchaseRequests { get; }
+    DbSet<PurchaseOrder> PurchaseOrders { get; }
+
+    // Finance
+    DbSet<CustomerInvoice> CustomerInvoices { get; }
+    DbSet<VendorInvoice> VendorInvoices { get; }
+    DbSet<Payment> Payments { get; }
+    DbSet<Expense> Expenses { get; }
+
+    // Notifications
+    DbSet<Notification> Notifications { get; }
 
     // Administration
     DbSet<AuditLog> AuditLogs { get; }

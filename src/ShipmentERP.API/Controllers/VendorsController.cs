@@ -16,7 +16,7 @@ public sealed class VendorsController : ApiControllerBase
     [Authorize(Policy = Permissions.VendorsWrite)]
     public Task<CreatedResponse> Register(RegisterVendorCommand command, CancellationToken ct) => Sender.Send(command, ct);
 
-    [HttpPost("{id:guid}/approve")]
+    [HttpPost(ApiRoutes.Approve)]
     [Authorize(Policy = Permissions.VendorsApprove)]
     public async Task<IActionResult> Approve(Guid id, CancellationToken ct)
     {
@@ -24,7 +24,7 @@ public sealed class VendorsController : ApiControllerBase
         return NoContent();
     }
 
-    [HttpPost("{id:guid}/block")]
+    [HttpPost(ApiRoutes.Block)]
     [Authorize(Policy = Permissions.VendorsApprove)]
     public async Task<IActionResult> Block(Guid id, ReasonRequest body, CancellationToken ct)
     {

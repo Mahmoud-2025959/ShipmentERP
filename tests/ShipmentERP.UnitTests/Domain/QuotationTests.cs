@@ -34,7 +34,7 @@ public class QuotationTests
 
         var act = () => quotation.SubmitForApproval(TestData.Today);
 
-        act.Should().Throw<BusinessRuleException>().Which.Code.Should().Be("Quotation.NoLines");
+        act.Should().Throw<BusinessRuleException>().Which.Error.Should().Be(QuotationErrors.NoLines);
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public class QuotationTests
 
         var act = () => quotation.AddLine(ChargeType.Other, "Extra", 1, 100m);
 
-        act.Should().Throw<BusinessRuleException>().Which.Code.Should().Be("Quotation.NotEditable");
+        act.Should().Throw<BusinessRuleException>().Which.Error.Should().Be(QuotationErrors.NotEditable(QuotationStatus.PendingApproval));
     }
 
     [Fact] // ERP-02
@@ -73,7 +73,7 @@ public class QuotationTests
 
         var act = () => SalesOrder.CreateFromQuotation(quotation, request, "SO-1");
 
-        act.Should().Throw<BusinessRuleException>().Which.Code.Should().Be("SalesOrder.QuotationNotApproved");
+        act.Should().Throw<BusinessRuleException>().Which.Error.Should().Be(SalesOrderErrors.QuotationNotApproved);
         quotation.RejectionReason.Should().Be("Price below minimum margin");
     }
 

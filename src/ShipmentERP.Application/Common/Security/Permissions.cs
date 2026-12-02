@@ -60,7 +60,11 @@ public static class Permissions
         },
         [Roles.WarehouseClerk] = new[] { ShipmentsRead, WarehouseRead, WarehouseWrite },
         [Roles.ProcurementOfficer] = new[] { ShipmentsRead, ProcurementRead, ProcurementWrite, VendorsRead, VendorsWrite },
-        [Roles.FinanceOfficer] = new[] { CustomersRead, SalesRead, ShipmentsRead, VendorsRead, FinanceRead, FinanceWrite, ReportsRead },
+        [Roles.FinanceOfficer] = new[]
+        {
+            CustomersRead, SalesRead, ShipmentsRead, VendorsRead, ProcurementRead, FinanceRead, FinanceWrite, ReportsRead,
+            ApprovalsRead, ApprovalsDecide // approves vendor invoices (policy "Vendor invoices" → FinanceOfficer)
+        },
         [Roles.HrOfficer] = new[] { HrRead, HrWrite }
     };
 }

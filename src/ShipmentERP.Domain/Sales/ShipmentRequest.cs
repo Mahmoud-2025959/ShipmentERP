@@ -25,18 +25,18 @@ public sealed class ShipmentRequest : AuditableEntity
         Address origin, Address destination, Cargo cargo, DateOnly requestedPickupDate, string? notes)
     {
         if (origin == destination)
-            throw new BusinessRuleException("ShipmentRequest.SameRoute", "Origin and destination cannot be the same.");
+            throw new BusinessRuleException(ShipmentRequestErrors.SameRoute);
 
         var request = new ShipmentRequest
         {
-            Number = Guard.NotEmpty(number, "ShipmentRequest.Number", 30),
-            CustomerId = Guard.NotEmpty(customerId, "ShipmentRequest.CustomerId"),
+            Number = Guard.NotEmpty(number, ShipmentRequestFields.Number),
+            CustomerId = Guard.NotEmpty(customerId, ShipmentRequestFields.CustomerId),
             CustomerContactId = customerContactId,
             Origin = origin,
             Destination = destination,
             Cargo = cargo,
             RequestedPickupDate = requestedPickupDate,
-            Notes = Guard.Optional(notes, "ShipmentRequest.Notes", 1000),
+            Notes = Guard.Optional(notes, ShipmentRequestFields.Notes),
             Status = ShipmentRequestStatus.New
         };
 
@@ -47,14 +47,14 @@ public sealed class ShipmentRequest : AuditableEntity
     internal void MarkQuoted()
     {
         if (Status == ShipmentRequestStatus.Cancelled)
-            throw new BusinessRuleException("ShipmentRequest.Cancelled", "Cannot quote a cancelled request.");
+            throw new BusinessRuleException(ShipmentRequestErrors.Cancelled);
         Status = ShipmentRequestStatus.Quoted;
     }
 
     public void Cancel()
     {
         if (Status == ShipmentRequestStatus.Quoted)
-            throw new BusinessRuleException("ShipmentRequest.AlreadyQuoted", "A quoted request cannot be cancelled; cancel the quotation instead.");
+            throw new BusinessRuleException(ShipmentRequestErrors.AlreadyQuoted);
         Status = ShipmentRequestStatus.Cancelled;
     }
 }

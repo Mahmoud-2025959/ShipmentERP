@@ -6,6 +6,9 @@ namespace ShipmentERP.Domain.Organization;
 /// <summary>Employee master record. The single source of truth for people working for the company.</summary>
 public sealed class Employee : AuditableEntity
 {
+    /// <summary>Separator between first and last name in <see cref="FullName"/>.</summary>
+    public const string NameSeparator = " ";
+
     public string EmployeeNumber { get; private set; } = default!;
     public string FirstName { get; private set; } = default!;
     public string LastName { get; private set; } = default!;
@@ -16,7 +19,7 @@ public sealed class Employee : AuditableEntity
     public DateOnly HireDate { get; private set; }
     public EmploymentStatus Status { get; private set; }
 
-    public string FullName => $"{FirstName} {LastName}";
+    public string FullName => string.Join(NameSeparator, FirstName, LastName);
 
     private Employee() { }
 
@@ -24,13 +27,13 @@ public sealed class Employee : AuditableEntity
         string employeeNumber, string firstName, string lastName, string email, string? phone,
         Guid departmentId, Guid jobPositionId, DateOnly hireDate) => new()
     {
-        EmployeeNumber = Guard.NotEmpty(employeeNumber, "Employee.EmployeeNumber", 20),
-        FirstName = Guard.NotEmpty(firstName, "Employee.FirstName", 100),
-        LastName = Guard.NotEmpty(lastName, "Employee.LastName", 100),
-        Email = Guard.NotEmpty(email, "Employee.Email", 256).ToLowerInvariant(),
-        Phone = Guard.Optional(phone, "Employee.Phone", 30),
-        DepartmentId = Guard.NotEmpty(departmentId, "Employee.DepartmentId"),
-        JobPositionId = Guard.NotEmpty(jobPositionId, "Employee.JobPositionId"),
+        EmployeeNumber = Guard.NotEmpty(employeeNumber, EmployeeFields.EmployeeNumber),
+        FirstName = Guard.NotEmpty(firstName, EmployeeFields.FirstName),
+        LastName = Guard.NotEmpty(lastName, EmployeeFields.LastName),
+        Email = Guard.NotEmpty(email, EmployeeFields.Email).ToLowerInvariant(),
+        Phone = Guard.Optional(phone, EmployeeFields.Phone),
+        DepartmentId = Guard.NotEmpty(departmentId, EmployeeFields.DepartmentId),
+        JobPositionId = Guard.NotEmpty(jobPositionId, EmployeeFields.JobPositionId),
         HireDate = hireDate,
         Status = EmploymentStatus.Active
     };
@@ -38,8 +41,8 @@ public sealed class Employee : AuditableEntity
     public void Transfer(Guid departmentId, Guid jobPositionId)
     {
         EnsureNotTerminated();
-        DepartmentId = Guard.NotEmpty(departmentId, "Employee.DepartmentId");
-        JobPositionId = Guard.NotEmpty(jobPositionId, "Employee.JobPositionId");
+        DepartmentId = Guard.NotEmpty(departmentId, EmployeeFields.DepartmentId);
+        JobPositionId = Guard.NotEmpty(jobPositionId, EmployeeFields.JobPositionId);
     }
 
     public void Terminate()
@@ -51,6 +54,6 @@ public sealed class Employee : AuditableEntity
     private void EnsureNotTerminated()
     {
         if (Status == EmploymentStatus.Terminated)
-            throw new BusinessRuleException("Employee.Terminated", "Employee is terminated.");
+            throw new BusinessRuleException(EmployeeErrors.Terminated);
     }
 }

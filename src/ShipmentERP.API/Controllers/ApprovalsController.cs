@@ -9,7 +9,7 @@ namespace ShipmentERP.API.Controllers;
 public sealed class ApprovalsController : ApiControllerBase
 {
     /// <summary>Approvals waiting for the current user (by role and department).</summary>
-    [HttpGet("pending")]
+    [HttpGet(ApiRoutes.Pending)]
     [Authorize(Policy = Permissions.ApprovalsDecide)]
     public Task<IReadOnlyList<ApprovalRequestDto>> MyPending(CancellationToken ct) => Sender.Send(new GetMyPendingApprovalsQuery(), ct);
 
@@ -18,16 +18,16 @@ public sealed class ApprovalsController : ApiControllerBase
     [Authorize(Policy = Permissions.ApprovalsRead)]
     public Task<IReadOnlyList<ApprovalRequestDto>> List([FromQuery] GetApprovalRequestsQuery query, CancellationToken ct) => Sender.Send(query, ct);
 
-    [HttpGet("{id:guid}")]
+    [HttpGet(ApiRoutes.Id)]
     [Authorize(Policy = Permissions.ApprovalsRead)]
     public Task<ApprovalRequestDetailsDto> Get(Guid id, CancellationToken ct) => Sender.Send(new GetApprovalRequestQuery(id), ct);
 
-    [HttpPost("{id:guid}/approve")]
+    [HttpPost(ApiRoutes.Approve)]
     [Authorize(Policy = Permissions.ApprovalsDecide)]
     public Task<ApprovalStatus> Approve(Guid id, CommentRequest body, CancellationToken ct) =>
         Sender.Send(new ApproveRequestCommand(id, body.Comment), ct);
 
-    [HttpPost("{id:guid}/reject")]
+    [HttpPost(ApiRoutes.Reject)]
     [Authorize(Policy = Permissions.ApprovalsDecide)]
     public Task<ApprovalStatus> Reject(Guid id, CommentRequest body, CancellationToken ct) =>
         Sender.Send(new RejectRequestCommand(id, body.Comment ?? string.Empty), ct);

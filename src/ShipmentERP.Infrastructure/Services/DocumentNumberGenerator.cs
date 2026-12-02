@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using ShipmentERP.Application.Common.Interfaces;
 using ShipmentERP.Infrastructure.Persistence;
+using System.Globalization;
 
 namespace ShipmentERP.Infrastructure.Services;
 
@@ -20,6 +21,9 @@ internal sealed class DocumentNumberGenerator : IDocumentNumberGenerator
         [DocumentSequence.VendorInvoice] = "VINV",
         [DocumentSequence.Payment] = "PAY"
     };
+
+    private const char Separator = '-';
+    private const string SequenceNumberFormat = "D6";
 
     private readonly AppDbContext _db;
     private readonly TimeProvider _timeProvider;
@@ -40,12 +44,12 @@ internal sealed class DocumentNumberGenerator : IDocumentNumberGenerator
         try
         {
             await using var command = connection.CreateCommand();
-            command.CommandText = $"SELECT NEXT VALUE FOR [{Schemas.Numbering}].[{sequence}]";
+            command.CommandText = Sql.NextValueFor(Schemas.Numbering, sequence.ToString());
             command.Transaction = _db.Database.CurrentTransaction?.GetDbTransaction();
 
             var value = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken));
             var year = _timeProvider.GetUtcNow().Year;
-            return $"{Prefixes[sequence]}-{year}-{value:D6}";
+            return string.Join(Separator, Prefixes[sequence], year, value.ToString(SequenceNumberFormat, CultureInfo.InvariantCulture));
         }
         finally
         {

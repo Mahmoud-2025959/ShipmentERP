@@ -30,13 +30,13 @@ public sealed class SalesOrder : AuditableEntity
     public static SalesOrder CreateFromQuotation(Quotation quotation, ShipmentRequest request, string number)
     {
         if (quotation.ShipmentRequestId != request.Id)
-            throw new BusinessRuleException("SalesOrder.RequestMismatch", "Quotation does not belong to this shipment request.");
+            throw new BusinessRuleException(SalesOrderErrors.RequestMismatch);
         if (quotation.Status != QuotationStatus.Approved)
-            throw new BusinessRuleException("SalesOrder.QuotationNotApproved", "Only an approved quotation can become a sales order.");
+            throw new BusinessRuleException(SalesOrderErrors.QuotationNotApproved);
 
         var order = new SalesOrder
         {
-            Number = Guard.NotEmpty(number, "SalesOrder.Number", 30),
+            Number = Guard.NotEmpty(number, SalesOrderFields.Number),
             QuotationId = quotation.Id,
             CustomerId = quotation.CustomerId,
             // Owned value objects are copied (EF Core cannot share one owned instance between two owners).
@@ -59,14 +59,14 @@ public sealed class SalesOrder : AuditableEntity
     internal void StartFulfillment()
     {
         if (Status != SalesOrderStatus.Confirmed)
-            throw new BusinessRuleException("SalesOrder.InvalidStatus", $"Cannot fulfil a sales order in status {Status}.");
+            throw new BusinessRuleException(SalesOrderErrors.InvalidStatus(SalesOrderOperation.Fulfil, Status));
         Status = SalesOrderStatus.InFulfillment;
     }
 
     public void Complete()
     {
         if (Status != SalesOrderStatus.InFulfillment)
-            throw new BusinessRuleException("SalesOrder.InvalidStatus", $"Cannot complete a sales order in status {Status}.");
+            throw new BusinessRuleException(SalesOrderErrors.InvalidStatus(SalesOrderOperation.Complete, Status));
         Status = SalesOrderStatus.Completed;
         Raise(new SalesOrderCompleted(Id, Number));
     }
@@ -74,9 +74,9 @@ public sealed class SalesOrder : AuditableEntity
     public void Cancel(string reason)
     {
         if (Status != SalesOrderStatus.Confirmed)
-            throw new BusinessRuleException("SalesOrder.InvalidStatus", "Only a confirmed order that is not yet in fulfilment can be cancelled.");
+            throw new BusinessRuleException(SalesOrderErrors.InvalidStatus(SalesOrderOperation.Cancel, Status));
         Status = SalesOrderStatus.Cancelled;
-        CancellationReason = Guard.NotEmpty(reason, "SalesOrder.CancellationReason", 1000);
+        CancellationReason = Guard.NotEmpty(reason, SalesOrderFields.CancellationReason);
     }
 }
 

@@ -9,6 +9,8 @@ using ShipmentERP.Infrastructure.Persistence.Interceptors;
 using ShipmentERP.Infrastructure.Persistence.Outbox;
 using ShipmentERP.Infrastructure.Persistence.Seed;
 using ShipmentERP.Infrastructure.Services;
+using ShipmentERP.Infrastructure.Configuration;
+using ShipmentERP.Infrastructure.Integrations;
 
 namespace ShipmentERP.Infrastructure;
 
@@ -16,8 +18,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("Default")
-            ?? throw new InvalidOperationException("Connection string 'Default' is not configured.");
+        var connectionString = configuration.GetConnectionString(ConnectionStringNames.Default)
+            ?? throw new InvalidOperationException(ConfigurationErrors.MissingConnectionString(ConnectionStringNames.Default));
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<AuditAndOutboxInterceptor>();
@@ -27,7 +29,7 @@ public static class DependencyInjection
             options.UseSqlServer(connectionString, sql =>
             {
                 sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName);
-                sql.MigrationsHistoryTable("__EFMigrationsHistory", "dbo");
+                sql.MigrationsHistoryTable(Tables.MigrationsHistory, Schemas.Default);
             });
             options.AddInterceptors(sp.GetRequiredService<AuditAndOutboxInterceptor>());
         });
@@ -53,6 +55,9 @@ public static class DependencyInjection
         // Business events
         services.AddSingleton<OutboxProcessor>();
         services.AddHostedService(sp => sp.GetRequiredService<OutboxProcessor>());
+
+        // External providers (e-mail, carrier rates) behind application ports
+        services.AddIntegrations(configuration);
 
         return services;
     }

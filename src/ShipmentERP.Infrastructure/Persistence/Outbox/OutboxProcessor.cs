@@ -98,10 +98,10 @@ internal sealed class OutboxProcessor : BackgroundService
     private async Task PublishAsync(OutboxMessage message, CancellationToken cancellationToken)
     {
         var eventType = Type.GetType(message.Type)
-            ?? throw new InvalidOperationException($"Unknown event type '{message.Type}'.");
+            ?? throw new InvalidOperationException(OutboxErrors.UnknownEventType(message.Type));
 
         var domainEvent = (IDomainEvent)(JsonSerializer.Deserialize(message.Content, eventType)
-            ?? throw new InvalidOperationException($"Could not deserialize outbox message {message.Id}."));
+            ?? throw new InvalidOperationException(OutboxErrors.CannotDeserialize(message.Id)));
 
         var notificationType = typeof(DomainEventNotification<>).MakeGenericType(eventType);
         var notification = Activator.CreateInstance(notificationType, domainEvent)!;

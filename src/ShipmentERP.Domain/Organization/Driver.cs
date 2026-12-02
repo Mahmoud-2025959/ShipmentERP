@@ -20,8 +20,8 @@ public sealed class Driver : AuditableEntity
     public static Driver CreateInternal(Guid employeeId, string licenseNumber, DateOnly licenseExpiry) => new()
     {
         Type = DriverType.Internal,
-        EmployeeId = Guard.NotEmpty(employeeId, "Driver.EmployeeId"),
-        LicenseNumber = Guard.NotEmpty(licenseNumber, "Driver.LicenseNumber", 50),
+        EmployeeId = Guard.NotEmpty(employeeId, DriverFields.EmployeeId),
+        LicenseNumber = Guard.NotEmpty(licenseNumber, DriverFields.LicenseNumber),
         LicenseExpiry = licenseExpiry,
         IsAvailable = true
     };
@@ -29,10 +29,10 @@ public sealed class Driver : AuditableEntity
     public static Driver CreateExternal(Guid carrierVendorId, string name, string? phone, string licenseNumber, DateOnly licenseExpiry) => new()
     {
         Type = DriverType.External,
-        CarrierVendorId = Guard.NotEmpty(carrierVendorId, "Driver.CarrierVendorId"),
-        ExternalName = Guard.NotEmpty(name, "Driver.Name", 150),
-        ExternalPhone = Guard.Optional(phone, "Driver.Phone", 30),
-        LicenseNumber = Guard.NotEmpty(licenseNumber, "Driver.LicenseNumber", 50),
+        CarrierVendorId = Guard.NotEmpty(carrierVendorId, DriverFields.CarrierVendorId),
+        ExternalName = Guard.NotEmpty(name, DriverFields.ExternalName),
+        ExternalPhone = Guard.Optional(phone, DriverFields.ExternalPhone),
+        LicenseNumber = Guard.NotEmpty(licenseNumber, DriverFields.LicenseNumber),
         LicenseExpiry = licenseExpiry,
         IsAvailable = true
     };
@@ -40,9 +40,9 @@ public sealed class Driver : AuditableEntity
     public void EnsureCanDrive(DateOnly onDate)
     {
         if (!IsAvailable)
-            throw new BusinessRuleException("Driver.NotAvailable", "Driver is not available.");
+            throw new BusinessRuleException(DriverErrors.NotAvailable);
         if (LicenseExpiry < onDate)
-            throw new BusinessRuleException("Driver.LicenseExpired", "Driver license is expired.");
+            throw new BusinessRuleException(DriverErrors.LicenseExpired);
     }
 
     public void MarkBusy() => IsAvailable = false;

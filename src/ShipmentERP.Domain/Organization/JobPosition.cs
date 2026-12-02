@@ -11,7 +11,7 @@ public sealed class JobPosition : AuditableEntity
 
     public static JobPosition Create(Guid departmentId, string title) => new()
     {
-        DepartmentId = Guard.NotEmpty(departmentId, "JobPosition.DepartmentId"),
-        Title = Guard.NotEmpty(title, "JobPosition.Title", 100)
+        DepartmentId = Guard.NotEmpty(departmentId, JobPositionFields.DepartmentId),
+        Title = Guard.NotEmpty(title, JobPositionFields.Title)
     };
 }

@@ -2,6 +2,7 @@ using ShipmentERP.Domain.Approvals;
 using ShipmentERP.Domain.Common;
 using ShipmentERP.Domain.Enums;
 using ShipmentERP.Domain.Events;
+using ShipmentERP.Application.Common.Security;
 
 namespace ShipmentERP.UnitTests.Domain;
 
@@ -12,7 +13,7 @@ public class ApprovalRequestTests
 
     private static ApprovalRequest NewRequest(decimal amount = 50_000m)
     {
-        var policy = ApprovalPolicy.Create("Quotations up to 100K", ApprovableDocumentType.Quotation, 0, 100_000m, "SalesManager");
+        var policy = ApprovalPolicy.Create("Quotations up to 100K", ApprovableDocumentType.Quotation, 0, 100_000m, Roles.SalesManager);
         return ApprovalRequest.Create(ApprovableDocumentType.Quotation, Guid.NewGuid(), "QT-2026-000001", amount, "EGP", policy, Requester, TestData.Now);
     }
 
@@ -22,7 +23,7 @@ public class ApprovalRequestTests
     [InlineData(100_000, false)]
     public void Policy_matches_amount_range(decimal amount, bool expected)
     {
-        var policy = ApprovalPolicy.Create("Up to 100K", ApprovableDocumentType.Quotation, 0, 100_000m, "SalesManager");
+        var policy = ApprovalPolicy.Create("Up to 100K", ApprovableDocumentType.Quotation, 0, 100_000m, Roles.SalesManager);
 
         policy.Matches(ApprovableDocumentType.Quotation, amount).Should().Be(expected);
         policy.Matches(ApprovableDocumentType.PurchaseOrder, amount).Should().BeFalse();
@@ -57,7 +58,7 @@ public class ApprovalRequestTests
 
         var act = () => request.Approve(Requester, null, TestData.Now);
 
-        act.Should().Throw<BusinessRuleException>().Which.Code.Should().Be("Approval.SelfApproval");
+        act.Should().Throw<BusinessRuleException>().Which.Error.Should().Be(ApprovalRequestErrors.SelfApproval);
     }
 
     [Fact]
@@ -68,6 +69,6 @@ public class ApprovalRequestTests
 
         var act = () => request.Approve(Manager, null, TestData.Now);
 
-        act.Should().Throw<BusinessRuleException>().Which.Code.Should().Be("Approval.AlreadyDecided");
+        act.Should().Throw<BusinessRuleException>().Which.Error.Should().Be(ApprovalRequestErrors.AlreadyDecided(ApprovalStatus.Rejected));
     }
 }

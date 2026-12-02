@@ -7,6 +7,9 @@ namespace ShipmentERP.Domain.Customers;
 /// <summary>Customer master record, owned by Sales &amp; CRM. Other modules reference it by Id only.</summary>
 public sealed class Customer : AuditableEntity
 {
+    public const int MinPaymentTermsDays = 0;
+    public const int MaxPaymentTermsDays = 365;
+
     private readonly List<CustomerContact> _contacts = new();
 
     public string Code { get; private set; } = default!;
@@ -27,19 +30,20 @@ public sealed class Customer : AuditableEntity
         string code, string name, string email, string? phone, Address billingAddress,
         decimal creditLimit = 0, int paymentTermsDays = 30, string? taxNumber = null)
     {
-        if (paymentTermsDays is < 0 or > 365)
-            throw new BusinessRuleException("Validation.Customer.PaymentTermsDays", "Payment terms must be between 0 and 365 days.");
+        if (paymentTermsDays is < MinPaymentTermsDays or > MaxPaymentTermsDays)
+            throw new BusinessRuleException(ValidationErrors.OutOfRange(
+                CustomerFields.PaymentTermsDays.Name, MinPaymentTermsDays, MaxPaymentTermsDays));
 
         var customer = new Customer
         {
-            Code = Guard.NotEmpty(code, "Customer.Code", 20).ToUpperInvariant(),
-            Name = Guard.NotEmpty(name, "Customer.Name"),
-            Email = Guard.NotEmpty(email, "Customer.Email", 256).ToLowerInvariant(),
-            Phone = Guard.Optional(phone, "Customer.Phone", 30),
-            BillingAddress = billingAddress ?? throw new BusinessRuleException("Validation.Customer.BillingAddress", "Billing address is required."),
-            CreditLimit = Guard.NotNegative(creditLimit, "Customer.CreditLimit"),
+            Code = Guard.NotEmpty(code, CustomerFields.Code).ToUpperInvariant(),
+            Name = Guard.NotEmpty(name, CustomerFields.Name),
+            Email = Guard.NotEmpty(email, CustomerFields.Email).ToLowerInvariant(),
+            Phone = Guard.Optional(phone, CustomerFields.Phone),
+            BillingAddress = Guard.NotNull(billingAddress, CustomerFields.BillingAddress),
+            CreditLimit = Guard.NotNegative(creditLimit, CustomerFields.CreditLimit),
             PaymentTermsDays = paymentTermsDays,
-            TaxNumber = Guard.Optional(taxNumber, "Customer.TaxNumber", 50),
+            TaxNumber = Guard.Optional(taxNumber, CustomerFields.TaxNumber),
             IsActive = true
         };
 
@@ -49,16 +53,16 @@ public sealed class Customer : AuditableEntity
 
     public void UpdateDetails(string name, string email, string? phone, Address billingAddress)
     {
-        Name = Guard.NotEmpty(name, "Customer.Name");
-        Email = Guard.NotEmpty(email, "Customer.Email", 256).ToLowerInvariant();
-        Phone = Guard.Optional(phone, "Customer.Phone", 30);
+        Name = Guard.NotEmpty(name, CustomerFields.Name);
+        Email = Guard.NotEmpty(email, CustomerFields.Email).ToLowerInvariant();
+        Phone = Guard.Optional(phone, CustomerFields.Phone);
         BillingAddress = billingAddress;
     }
 
     public CustomerContact AddContact(string fullName, string email, string? phone, string? jobTitle, bool isPrimary)
     {
         if (_contacts.Any(c => c.Email.Equals(email.Trim(), StringComparison.OrdinalIgnoreCase)))
-            throw new BusinessRuleException("Customer.DuplicateContact", "A contact with this email already exists.");
+            throw new BusinessRuleException(CustomerErrors.DuplicateContact);
 
         if (isPrimary || _contacts.Count == 0)
         {
@@ -74,7 +78,7 @@ public sealed class Customer : AuditableEntity
     public void EnsureCanTrade()
     {
         if (!IsActive)
-            throw new BusinessRuleException("Customer.Inactive", "Customer is inactive.");
+            throw new BusinessRuleException(CustomerErrors.Inactive);
     }
 
     public void Deactivate() => IsActive = false;

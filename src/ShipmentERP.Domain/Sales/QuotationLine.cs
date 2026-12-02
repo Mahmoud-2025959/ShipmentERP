@@ -18,9 +18,9 @@ public sealed class QuotationLine : Entity
     {
         QuotationId = quotationId;
         ChargeType = chargeType;
-        Description = Guard.NotEmpty(description, "QuotationLine.Description", 300);
-        Quantity = Guard.Positive(quantity, "QuotationLine.Quantity");
-        UnitPrice = Guard.NotNegative(unitPrice, "QuotationLine.UnitPrice");
+        Description = Guard.NotEmpty(description, QuotationLineFields.Description);
+        Quantity = Guard.Positive(quantity, QuotationLineFields.Quantity);
+        UnitPrice = Guard.NotNegative(unitPrice, QuotationLineFields.UnitPrice);
         LineTotal = Math.Round(Quantity * UnitPrice, 2, MidpointRounding.AwayFromZero);
     }
 }
