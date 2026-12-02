@@ -3,7 +3,7 @@
 > Part 6 of Task 9 – technical architecture of the prototype.
 > Date: 1 December 2026.
 
-This document explains how ShipmentERP is structured and why. Statements about the code refer to the repository as of this date; parts that are designed but not yet built are marked **Planned**.
+This document explains how ShipmentERP is structured and why. Statements about the code refer to the repository as of this date; all back-end modules are implemented (status updated 2 December 2026); the few remaining items are marked **Planned**.
 
 ### Coverage of the Part 6 requirements
 
@@ -52,34 +52,70 @@ ShipmentERP/
 ├── src/
 │   ├── ShipmentERP.Domain/            no dependencies on any framework
 │   │   ├── Common/        Entity, AuditableEntity, Guard, BusinessRuleException, IDomainEvent
-│   │   ├── Organization/  Company, Department, JobPosition, Employee, Driver
-│   │   ├── Customers/     Customer, CustomerContact
+│   │   ├── Organization/  Company, Department, JobPosition, Employee, Driver, AttendanceRecord, AttendancePolicy
+│   │   ├── Customers/     Customer, CustomerContact, CustomerContract, CustomerInteraction
 │   │   ├── Sales/         ShipmentRequest, Quotation, QuotationLine, SalesOrder
-│   │   ├── Shipments/     Shipment, ShipmentTracking, ShipmentAssignment, ShipmentLifecycle
-│   │   ├── Vendors/       Vendor
+│   │   ├── Shipments/     Shipment, ShipmentTracking, ShipmentAssignment, ShipmentLifecycle, ShipmentMetrics
+│   │   ├── Vendors/       Vendor, VendorContract, VendorServiceRate
+│   │   ├── Procurement/   PurchaseRequest, VendorQuotation, PurchaseOrder, VendorEvaluation
+│   │   ├── Finance/       CustomerInvoice, VendorInvoice, Payment, Expense, ShipmentProfitability
+│   │   ├── Warehousing/   Warehouse, InventoryItem, InventoryMovement
+│   │   ├── Notifications/ Notification
 │   │   ├── Approvals/     ApprovalPolicy, ApprovalRequest, ApprovalHistory
 │   │   ├── Administration/AuditLog
 │   │   ├── Enums/  Events/  ValueObjects/ (Address, Cargo)
 │   ├── ShipmentERP.Application/       use cases (CQRS with MediatR)
 │   │   ├── Common/        IApplicationDbContext, ICurrentUser, Permissions, Roles, ValidationBehavior, exceptions
-│   │   ├── Auth/ Customers/ Sales/ Shipments/ Vendors/ Approvals/ Organization/ Administration/
-│   │   └── (planned) Warehouses/ Procurement/ Finance/ Notifications/ Reporting/
+│   │   ├── Auth/ Customers/ Sales/ Shipments/ Vendors/ Approvals/ Organization/ Attendance/ Administration/
+│   │   ├── Procurement/ Finance/ Warehousing/ Notifications/
+│   │   └── Reporting/     dashboards, drill-down, export builders (read-only)
 │   ├── ShipmentERP.Infrastructure/    EF Core, Identity, JWT, outbox, numbering, seed
 │   │   ├── Persistence/   AppDbContext, Configurations/, Interceptors/, Outbox/, Migrations/, Seed/
 │   │   ├── Identity/      ApplicationUser, ApplicationRole, IdentityService, JwtOptions
-│   │   ├── Services/      DocumentNumberGenerator (SQL sequences)
-│   │   └── (planned) ExternalIntegrations/ (email, carrier, payment adapters), Reporting/
+│   │   ├── Services/      DocumentNumberGenerator (SQL sequences), WorkSchedule (time zone, shift rule)
+│   │   ├── Integrations/  LoggingEmailSender, SmtpEmailSender, MockCarrierGateway
+│   │   ├── Notifications/ NotificationDispatchWorker (background sender)
+│   │   └── Reporting/     ExcelReportExporter (ClosedXML), PdfReportExporter (QuestPDF)
 │   └── ShipmentERP.API/               thin HTTP layer
-│       ├── Controllers/   one per module, only map HTTP → command/query
+│       ├── Controllers/   one type per file, only map HTTP → command/query
+│       ├── Events/        request bodies (partial nested records of the controllers)
 │       ├── Middleware/    GlobalExceptionHandler + one IProblemDetailsMapper per exception type (RFC 7807)
 │       ├── Infrastructure/AuthenticationSetup, CurrentUser
 │       └── (planned) Hubs/ (SignalR live tracking)
 ├── tests/
-│   ├── ShipmentERP.UnitTests/         domain + permission rules
+│   ├── ShipmentERP.UnitTests/         domain rules of every module + permissions + report tables
 │   ├── ShipmentERP.ArchitectureTests/ layer rules with NetArchTest
-│   └── ShipmentERP.IntegrationTests/  WebApplicationFactory (project ready, scenarios planned)
-└── frontend/                          Angular app (planned)
+│   └── ShipmentERP.IntegrationTests/  WebApplicationFactory + real SQL Server: end-to-end workflow, ERP-11/14/15
+├── frontend/                          Angular 17 app (see 2.1)
+├── Dockerfile, docker-compose.yml     API image; SQL Server + API + frontend stack
+└── .github/workflows/ci.yml           build, unit/architecture/integration tests, frontend build, Docker images
 ```
+
+### 2.1 Frontend structure (Angular 17)
+
+```
+frontend/src/app/
+├── core/
+│   ├── api-endpoints.ts   ApiEndpoints, ApiActions, DashboardKinds, ReportFormats – every URL piece in one place
+│   ├── permissions.ts     the same permission names the API puts in the JWT
+│   ├── app-routes.ts      AppRoutes + link(...) – route paths, never typed inline
+│   ├── models/            DTO interfaces, enum constants (+ status tone), dashboard filter
+│   ├── auth/              AuthService (signals, session in localStorage), auth interceptor, permissionGuard, *appCan directive
+│   └── http/              ApiService (get/post/put/download), error interceptor (problem details → toast, 401 → logout)
+├── shared/                DataTable, KpiCard, StatusBadge, Chart (Chart.js), FilterBar (the six BI filters), formatting
+├── layout/                Shell (sidebar + header + toasts), Navigation (each item carries its permission), homeRedirect
+└── features/              dashboards · sales · operations · warehouse · procurement · vendors · finance · hr · admin · login
+```
+
+- **Standalone components + lazy routes:** each screen is loaded only when opened; every route declares the permission it
+  needs (`permissionGuard` reads `data.permissions`).
+- **Signals** hold screen state; no store library is needed at this size.
+- **Authorization in the UI is cosmetic:** the sidebar, guards and `*appCan` hide what a role cannot use, but the API checks the
+  same permission on every request (Implementation rule "Do not rely on frontend authorization alone").
+- **No business rules in the UI:** for example, the shipment screen shows only the status buttons in `allowedNextStatuses`,
+  which the API computes from the domain `ShipmentLifecycle`; dashboards render the aggregated DTOs and never sum transactions.
+- **Deployment:** `npm run build` produces static files; in Docker nginx serves them and proxies `/api` to the API container
+  (one origin, no CORS).
 
 Dependency direction (checked by `LayerDependencyTests`):
 
@@ -106,18 +142,18 @@ flowchart TB
 
 | Module | Owns (entities) | Public surface used by others | SQL schema | Status |
 |---|---|---|---|---|
-| Organization & HR | Company, Department, JobPosition, Employee, Driver | IDs; driver availability | `org` | Implemented (read + seed) |
-| CRM | Customer, CustomerContact | Customer ID, primary contact | `crm` | Implemented |
+| Organization & HR | Company, Department, JobPosition, Employee, Driver, AttendanceRecord | IDs; driver availability | `org` | Implemented |
+| CRM | Customer, CustomerContact, CustomerContract, CustomerInteraction | Customer ID, primary contact | `crm` | Implemented |
 | Sales | ShipmentRequest, Quotation, QuotationLine, SalesOrder | `SalesOrderCreated`, `QuotationApproved`; order read model | `sales` | Implemented |
 | Operations | Shipment, ShipmentTracking, ShipmentAssignment | shipment events (`ShipmentCreated` … `ShipmentDelivered`) | `ops` | Implemented |
-| Vendors | Vendor (+ VendorContract, VendorServiceRate planned) | approved carriers, `EnsureCanReceiveOrders()` | `vendor` | Implemented |
+| Vendors | Vendor, VendorContract, VendorServiceRate | approved carriers, `EnsureCanReceiveOrders()`, `ICarrierContractRates` | `vendor` | Implemented |
 | Approvals | ApprovalPolicy, ApprovalRequest, ApprovalHistory | `IApprovalWorkflow.StartAsync`, approval events | `approval` | Implemented |
 | Administration | AuditLog, users/roles (Identity) | audit query | `audit`, `identity` | Implemented |
-| Warehouse | Warehouse, InventoryItem, InventoryMovement | stock availability query | `wh` | Planned |
-| Procurement | PurchaseRequest, VendorQuotation, PurchaseOrder | `PurchaseOrderApproved` | `proc` | Planned |
-| Finance | CustomerInvoice, VendorInvoice, Payment, Expense | invoice/payment events | `fin` | Planned |
-| Notifications | Notification | – (consumer only) | `ntf` | Planned |
-| Reporting / BI | SQL views only, no own transactional data | dashboard queries | `bi` | Planned |
+| Warehouse | Warehouse, InventoryItem, InventoryMovement | availability query, `IWarehouseDirectory` (port owned by Operations) | `wh` | Implemented |
+| Procurement | PurchaseRequest, VendorQuotation, PurchaseOrder, VendorEvaluation | `PurchaseOrderApproved`, `ICarrierPurchaseVerifier` (port owned by Operations) | `proc` | Implemented |
+| Finance | CustomerInvoice, VendorInvoice, Payment, Expense | invoice/payment events, `IShipmentProfitabilityCalculator` | `fin` | Implemented |
+| Notifications | Notification | – (consumer only) | `ntf` | Implemented |
+| Reporting / BI | no own data; aggregate queries over the other schemas | dashboard queries, exports | – | Implemented |
 
 Boundary rules:
 
@@ -226,9 +262,10 @@ Rule: *do not integrate third-party APIs directly into business logic.* Every pr
 
 | Port (Application interface) | Mock adapter (prototype) | Real adapter (production) | Status |
 |---|---|---|---|
-| `IEmailSender` | `LoggingEmailSender` – writes the message to the log and a `Notification` row | SMTP / SendGrid adapter | Planned |
-| `ICarrierGateway` (rate quote, book, track) | `MockCarrierGateway` – deterministic prices per km/kg, fake tracking events | carrier REST API (e.g. Aramex/DHL) | Planned |
-| `IPaymentGateway` (optional) | sandbox mock returning success/failure | Paymob / Stripe sandbox | Planned |
+| `IEmailSender` | `LoggingEmailSender` – writes the message to the log (the `Notification` row is the record) | `SmtpEmailSender` (included, `Integrations:Email:Provider = Smtp`) or SendGrid | **Implemented** (mock + SMTP) |
+| `ICarrierGateway` (rate quotes) | `MockCarrierGateway` – deterministic prices per carrier and route | carrier REST API (e.g. Aramex/DHL) | **Simulated** (booking/tracking planned) |
+| `IReportExporter` | – | `ExcelReportExporter` (ClosedXML), `PdfReportExporter` (QuestPDF) | **Implemented** |
+| `IPaymentGateway` (optional) | sandbox mock returning success/failure | Paymob / Stripe sandbox | Planned (payments are recorded manually) |
 
 What changes for a real integration: only the adapter class, its options (base URL, API key from secrets) and an `HttpClient` registration with a resilience policy (timeout, retry with back-off, circuit breaker). Business handlers and workflows do not change (ERP-15).
 
@@ -250,7 +287,7 @@ What changes for a real integration: only the adapter class, its options (base U
 
 - **One command = one `SaveChangesAsync` = one database transaction.** Business rows, audit rows and outbox rows commit together.
 - Cross-module processes are **not** one big transaction; they are chains of local transactions connected by outbox events (eventual consistency in seconds). This is the standard ERP-like trade-off: each step is atomic, the whole process is traceable through statuses.
-- **Concurrency:** unique and filtered unique indexes protect the critical invariants (one sales order per quotation, one pending approval per document, one active assignment per shipment). Optimistic concurrency tokens (`rowversion`) on Shipment, Quotation and invoices are planned for the UI phase.
+- **Concurrency:** unique and filtered unique indexes protect the critical invariants (one sales order per quotation, one pending approval per document, one active assignment per shipment, one active PO per request, one active invoice per shipment / per PO, one attendance record per employee and day). Stock lines (`InventoryItems`) carry a `rowversion`: a concurrent stock change loses with **409 Conflict** (`ConcurrencyConflictMapper`). Row versions on Shipment, Quotation and invoices are planned for the UI phase.
 - Read queries use `AsNoTracking`.
 
 ---
@@ -292,7 +329,7 @@ What changes for a real integration: only the adapter class, its options (base U
 `Company` already exists and owns departments. The extension is: add `CompanyId` (and `BranchId`) to every business document, put it in the JWT, and apply an EF Core **global query filter** so every query is scoped automatically; numbering sequences per company; approval policies per company/branch; BI filters by branch. Inter-company shipments become a sales order in one company and a purchase order in the other.
 
 **How would you scale this prototype into a production ERP?**
-1. Finish the planned modules and the Angular UI. 2. Add `rowversion` concurrency, refresh tokens, policy admin. 3. Move outbox delivery to a broker and run several API instances. 4. Read replica for BI, then fact tables if volume requires. 5. Real provider adapters with resilience policies and secrets in Key Vault. 6. CI/CD with automated migrations, health checks, monitoring (Seq/Application Insights). 7. Extract a module into a service only when a measured need appears (likely Tracking/Notifications).
+1. Build the Angular UI. 2. Add `rowversion` concurrency on the remaining aggregates and refresh tokens. 3. Move outbox delivery to a broker and run several API instances. 4. Read replica for BI, then fact tables if volume requires. 5. Real provider adapters with resilience policies and secrets in Key Vault. 6. CI/CD with automated migrations, health checks, monitoring (Seq/Application Insights). 7. Extract a module into a service only when a measured need appears (likely Tracking/Notifications).
 
 ---
 

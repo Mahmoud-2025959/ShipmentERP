@@ -7,6 +7,9 @@ public static class ApprovalPolicyErrors
 {
     public static readonly Error InvalidAmountRange = Error.For<ApprovalPolicy>(
         nameof(InvalidAmountRange), "Max amount must be greater than min amount.");
+
+    public static Error Overlapping(string otherPolicy) => Error.For<ApprovalPolicy>(
+        nameof(Overlapping), $"The amount range overlaps the active policy \"{otherPolicy}\".");
 }
 
 public static class ApprovalRequestErrors

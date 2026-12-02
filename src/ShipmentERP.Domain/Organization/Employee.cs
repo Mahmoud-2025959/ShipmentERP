@@ -45,6 +45,13 @@ public sealed class Employee : AuditableEntity
         JobPositionId = Guard.NotEmpty(jobPositionId, EmployeeFields.JobPositionId);
     }
 
+    /// <summary>Leave (OnLeave), return from leave (Active) or termination (Terminated). A terminated employee stays terminated.</summary>
+    public void ChangeStatus(EmploymentStatus status)
+    {
+        EnsureNotTerminated();
+        Status = status;
+    }
+
     public void Terminate()
     {
         EnsureNotTerminated();

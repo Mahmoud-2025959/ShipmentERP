@@ -11,6 +11,7 @@ public static class FieldLengths
     public const int Phone = 30;
     public const int TaxNumber = 50;
     public const int LicenseNumber = 50;
+    public const int Sku = 50;
     public const int Identifier = 64;
     public const int ShortName = 100;
     public const int RoleName = 100;

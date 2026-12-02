@@ -11,6 +11,8 @@ using ShipmentERP.Infrastructure.Persistence.Seed;
 using ShipmentERP.Infrastructure.Services;
 using ShipmentERP.Infrastructure.Configuration;
 using ShipmentERP.Infrastructure.Integrations;
+using ShipmentERP.Infrastructure.Reporting;
+using ShipmentERP.Application.Attendance;
 
 namespace ShipmentERP.Infrastructure;
 
@@ -37,6 +39,10 @@ public static class DependencyInjection
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddScoped<IDocumentNumberGenerator, DocumentNumberGenerator>();
         services.AddScoped<DbInitializer>();
+        services.AddScoped<DemoHistorySeeder>();
+        services.AddScoped<AgreementsSeeder>();
+        services.Configure<WorkScheduleOptions>(configuration.GetSection(WorkScheduleOptions.SectionName));
+        services.AddSingleton<IWorkSchedule, WorkSchedule>();
 
         // Identity & JWT
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
@@ -58,6 +64,7 @@ public static class DependencyInjection
 
         // External providers (e-mail, carrier rates) behind application ports
         services.AddIntegrations(configuration);
+        services.AddReportExporters();
 
         return services;
     }

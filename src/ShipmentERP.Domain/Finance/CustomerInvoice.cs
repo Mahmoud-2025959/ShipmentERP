@@ -26,6 +26,12 @@ public sealed class CustomerInvoice : Invoice
         CustomerInvoiceStatus.Issued, CustomerInvoiceStatus.PartiallyPaid, CustomerInvoiceStatus.Paid
     };
 
+    /// <summary>Statuses with money still to collect (accounts receivable).</summary>
+    public static readonly IReadOnlyCollection<CustomerInvoiceStatus> ReceivableStatuses = new[]
+    {
+        CustomerInvoiceStatus.Issued, CustomerInvoiceStatus.PartiallyPaid
+    };
+
     private CustomerInvoice() { }
 
     public static CustomerInvoice IssueForDeliveredShipment(

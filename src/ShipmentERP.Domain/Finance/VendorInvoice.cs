@@ -30,6 +30,12 @@ public sealed class VendorInvoice : Invoice
         VendorInvoiceStatus.Approved, VendorInvoiceStatus.PartiallyPaid, VendorInvoiceStatus.Paid
     };
 
+    /// <summary>Approved invoices with money still to pay (accounts payable).</summary>
+    public static readonly IReadOnlyCollection<VendorInvoiceStatus> PayableStatuses = new[]
+    {
+        VendorInvoiceStatus.Approved, VendorInvoiceStatus.PartiallyPaid
+    };
+
     private VendorInvoice() { }
 
     public static VendorInvoice Receive(

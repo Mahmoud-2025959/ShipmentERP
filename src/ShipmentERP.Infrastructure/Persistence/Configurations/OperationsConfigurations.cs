@@ -6,6 +6,7 @@ using ShipmentERP.Domain.Organization;
 using ShipmentERP.Domain.Sales;
 using ShipmentERP.Domain.Shipments;
 using ShipmentERP.Domain.Vendors;
+using ShipmentERP.Domain.Warehousing;
 
 namespace ShipmentERP.Infrastructure.Persistence.Configurations;
 
@@ -40,6 +41,7 @@ internal sealed class ShipmentConfiguration : IEntityTypeConfiguration<Shipment>
 
         b.HasOne<SalesOrder>().WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.OriginWarehouseId).OnDelete(DeleteBehavior.Restrict);
 
         b.HasMany(x => x.TrackingEvents).WithOne().HasForeignKey(t => t.ShipmentId).OnDelete(DeleteBehavior.Cascade);
         b.Navigation(x => x.TrackingEvents).UsePropertyAccessMode(PropertyAccessMode.Field);

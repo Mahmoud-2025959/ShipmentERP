@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using ShipmentERP.API.Events;
 using ShipmentERP.Application.Common.Models;
 using ShipmentERP.Application.Common.Security;
 using ShipmentERP.Application.Procurement;
@@ -8,7 +9,7 @@ namespace ShipmentERP.API.Controllers;
 
 /// <summary>Procurement: purchase requests are opened automatically when a shipment needs an external carrier (step 6).</summary>
 [Route(ApiRoutes.PurchaseRequests)]
-public sealed class PurchaseRequestsController : ApiControllerBase
+public sealed partial class PurchaseRequestsController : ApiControllerBase
 {
     [HttpGet]
     [Authorize(Policy = Permissions.ProcurementRead)]
@@ -43,6 +44,4 @@ public sealed class PurchaseRequestsController : ApiControllerBase
         await Sender.Send(new CancelPurchaseRequestCommand(id, body.Reason), ct);
         return NoContent();
     }
-
-    public sealed record VendorQuotationRequest(Guid VendorId, decimal Amount, string Currency, int TransitDays, DateOnly ValidUntil, string? Notes);
 }

@@ -70,4 +70,48 @@ internal static class ApiRoutes
     public const string Shipments = Root + Separator + "shipments";
     public const string Payments = Id + Separator + "payments";
     public const string Profitability = Id + Separator + "profitability";
+
+    // Warehouse & Inventory
+    public const string InventoryItems = Root + Separator + "inventory-items";
+    public const string InventoryMovements = Root + Separator + "inventory-movements";
+    public const string Availability = Id + Separator + "availability";
+    public const string Receipts = Id + Separator + "receipts";
+    public const string Dispatches = Id + Separator + "dispatches";
+    public const string Losses = Id + Separator + "losses";
+
+    // BI & reporting
+    private const string ExportSegment = Separator + "export";
+    public const string ExecutiveDashboard = "executive";
+    public const string OperationsDashboard = "operations";
+    public const string FinanceDashboard = "finance";
+    public const string VendorDashboard = "vendors";
+    public const string DashboardShipments = "shipments";
+    public const string ExecutiveDashboardExport = ExecutiveDashboard + ExportSegment;
+    public const string OperationsDashboardExport = OperationsDashboard + ExportSegment;
+    public const string FinanceDashboardExport = FinanceDashboard + ExportSegment;
+    public const string VendorDashboardExport = VendorDashboard + ExportSegment;
+    public const string VendorEvaluations = Root + Separator + "vendor-evaluations";
+
+    // HR
+    public const string DepartmentsResource = Root + Separator + Departments;
+    public const string EmployeesResource = Root + Separator + Employees;
+    public const string DriversResource = Root + Separator + Drivers;
+    public const string JobPositions = Root + Separator + "job-positions";
+    public const string Transfer = Id + Separator + "transfer";
+    public const string EmploymentStatus = Id + Separator + "employment-status";
+    public const string License = Id + Separator + "license";
+    public const string Overview = "overview";
+    public const string CheckIn = "check-in";
+    public const string CheckOut = "check-out";
+    public const string Absences = "absences";
+
+    // Agreements, communication history, approval administration
+    public const string VendorContracts = Root + Separator + "vendor-contracts";
+    public const string CustomerContracts = Root + Separator + "customer-contracts";
+    public const string Rates = Id + Separator + "rates";
+    public const string Terminate = Id + Separator + "terminate";
+    public const string Performance = Id + Separator + "performance";
+    public const string CustomerInteractions = "customer-interactions";
+    public const string CustomerCommunicationHistory = "customers" + Separator + Id + Separator + "communication-history";
+    public const string ApprovalPolicies = Root + Separator + "approval-policies";
 }

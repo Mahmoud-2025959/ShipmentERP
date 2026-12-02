@@ -6,7 +6,7 @@ using ShipmentERP.Domain.Enums;
 
 namespace ShipmentERP.API.Controllers;
 
-public sealed class ApprovalsController : ApiControllerBase
+public sealed partial class ApprovalsController : ApiControllerBase
 {
     /// <summary>Approvals waiting for the current user (by role and department).</summary>
     [HttpGet(ApiRoutes.Pending)]
@@ -31,6 +31,4 @@ public sealed class ApprovalsController : ApiControllerBase
     [Authorize(Policy = Permissions.ApprovalsDecide)]
     public Task<ApprovalStatus> Reject(Guid id, CommentRequest body, CancellationToken ct) =>
         Sender.Send(new RejectRequestCommand(id, body.Comment ?? string.Empty), ct);
-
-    public sealed record CommentRequest(string? Comment);
 }

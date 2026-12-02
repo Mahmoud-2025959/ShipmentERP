@@ -32,6 +32,13 @@ internal static class Guard
         return value;
     }
 
+    public static int InRange(int value, int min, int max, Field field)
+    {
+        if (value < min || value > max)
+            throw new BusinessRuleException(ValidationErrors.OutOfRange(field.Name, min, max));
+        return value;
+    }
+
     public static Guid NotEmpty(Guid value, Field field)
     {
         if (value == Guid.Empty)

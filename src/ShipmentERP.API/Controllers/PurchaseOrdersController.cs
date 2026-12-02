@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using ShipmentERP.API.Events;
 using ShipmentERP.Application.Common.Models;
 using ShipmentERP.Application.Common.Security;
 using ShipmentERP.Application.Procurement;

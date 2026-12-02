@@ -1,6 +1,6 @@
 # Setup and Deployment
 
-> How to build, run, test and deploy ShipmentERP. Date: 1 December 2026.
+> How to build, run, test and deploy ShipmentERP. Date: 2 December 2026.
 
 ### Contents
 
@@ -9,13 +9,13 @@
 3. [Configuration reference](#3-configuration-reference)
 4. [Database and migrations](#4-database-and-migrations)
 5. [Running the tests](#5-running-the-tests)
-6. [Frontend (planned)](#6-frontend-planned)
+6. [Frontend](#6-frontend)
 7. [Docker](#7-docker)
 8. [CI with GitHub Actions](#8-ci-with-github-actions)
 9. [Production deployment checklist](#9-production-deployment-checklist)
 10. [Troubleshooting](#10-troubleshooting)
 
-Items marked **Planned** are not in the repository yet; the rest works with the current code.
+Everything described here is in the repository and works with the current code.
 
 ---
 
@@ -72,6 +72,9 @@ To reset the demo data: `dotnet ef database drop --project src/ShipmentERP.Infra
 | `Jwt:ExpiryMinutes` | `120` | token lifetime |
 | `Cors:Origins` | `["http://localhost:4200"]` | allowed frontend origins |
 | `Serilog:MinimumLevel` | Information (Debug in Development) | logging levels; add sinks (Seq, file) here |
+| `Integrations:Email:Provider` | `Mock` | `Mock` writes e-mails to the log; `Smtp` sends them (`Host`, `Port`, `EnableSsl`, `FromAddress`; credentials via user-secrets) |
+| `WorkSchedule:TimeZone` | `Africa/Cairo` | company time zone for the attendance working day |
+| `WorkSchedule:ShiftStart` / `GraceMinutes` | `09:00` / `15` | a check-in after shift start + grace is recorded as late |
 
 Override any key with environment variables using `__` as separator, e.g.
 
@@ -100,11 +103,11 @@ Other connection strings:
 
 ## 4. Database and migrations
 
-Migrations live in `src/ShipmentERP.Infrastructure/Persistence/Migrations` (current: `20261130213630_InitialCreate`). The migrations history table is `dbo.__EFMigrationsHistory`.
+Migrations live in `src/ShipmentERP.Infrastructure/Persistence/Migrations` (`InitialCreate`, `AddProcurement`, `AddFinanceAndNotifications`, then the migration for warehouse, BI, HR and agreements). The migrations history table is `dbo.__EFMigrationsHistory`.
 
 ```bash
 # add a migration after changing entities/configurations
-dotnet ef migrations add AddProcurement \
+dotnet ef migrations add AddWarehouseBiHrAgreements \
   --project src/ShipmentERP.Infrastructure --startup-project src/ShipmentERP.API \
   --output-dir Persistence/Migrations
 
@@ -116,6 +119,10 @@ dotnet ef migrations script --idempotent -o artifacts/migrate.sql \
   --project src/ShipmentERP.Infrastructure --startup-project src/ShipmentERP.API
 ```
 
+If a database created before the Warehouse module contains shipments whose `OriginWarehouseId` points to no warehouse (any GUID was accepted before), the new foreign key cannot be created. Clear those values first: `UPDATE ops.Shipments SET OriginWarehouseId = NULL WHERE OriginWarehouseId NOT IN (SELECT Id FROM wh.Warehouses)` – or recreate the development database with `dotnet ef database drop`.
+
+The demo seed runs in steps (master data, warehouses, six months of history, contracts and attendance); each step checks for its own data, so an existing development database gets the new demo data on the next start.
+
 Automatic migration + seeding runs **only in Development**. In Production, apply the idempotent script (or a migration bundle `dotnet ef migrations bundle`) as a deployment step before starting the new version.
 
 ---
@@ -123,10 +130,22 @@ Automatic migration + seeding runs **only in Development**. In Production, apply
 ## 5. Running the tests
 
 ```bash
-dotnet test ShipmentERP.slnx                                  # all tests
-dotnet test tests/ShipmentERP.UnitTests                       # domain + permissions
+dotnet test ShipmentERP.slnx                                  # all tests (integration tests need SQL Server, see below)
+dotnet test tests/ShipmentERP.UnitTests                       # domain + application rules
 dotnet test tests/ShipmentERP.ArchitectureTests               # layer rules
+dotnet test tests/ShipmentERP.IntegrationTests                # full API + real database + outbox
 dotnet test ShipmentERP.slnx --collect:"XPlat Code Coverage"  # with coverage
+```
+
+**Integration tests** start the real API in memory (`WebApplicationFactory<Program>`, Development environment) against a
+throw-away database. The factory drops and recreates the database once per run, so migrations and the demo seed run exactly
+like a fresh install. The database comes from the environment variable `SHIPMENTERP_TEST_CONNECTION`; without it the tests use
+`Server=(localdb)\MSSQLLocalDB;Database=ShipmentERP_IntegrationTests;…`.
+
+```bash
+# PowerShell, against SQL Server in Docker instead of LocalDB
+$env:SHIPMENTERP_TEST_CONNECTION="Server=localhost,1433;Database=ShipmentERP_IntegrationTests;User Id=sa;Password=ShipmentErp!2026;TrustServerCertificate=True;MultipleActiveResultSets=true"
+dotnet test tests/ShipmentERP.IntegrationTests
 ```
 
 API collection (API must be running):
@@ -136,99 +155,82 @@ npm i -g newman
 newman run docs/ShipmentERP.postman_collection.json --insecure
 ```
 
-Integration tests (planned) will use a separate database `ShipmentERP_Tests_*` on LocalDB, or a SQL Server Testcontainer in CI. Results go into `Testing_Report.md` §6.
+Results are summarised in `Testing_Report.md` §6.
 
 ---
 
-## 6. Frontend (planned)
+## 6. Frontend
+
+Angular 17 (standalone components, signals, lazy routes) with Chart.js, in `frontend/`.
 
 ```bash
 cd frontend
 npm install
-ng serve            # http://localhost:4200, API base URL in src/environments/environment.ts
+npm start            # http://localhost:4200
+npm run build        # production build → dist/shipment-erp/browser
 ```
 
-Planned structure: `Dashboard`, `Sales`, `Operations`, `Warehouse`, `Procurement`, `Finance`, `HR`, `Vendors`, `Administration` feature modules; an HTTP interceptor adds the JWT; route guards and `*hasPermission` directive hide what the user cannot use (the API still enforces every permission).
+`npm start` runs `ng serve --proxy-config proxy.conf.json`, which forwards `/api` and `/health` to the API at
+`https://localhost:7204`, so start the API first (`dotnet run --project src/ShipmentERP.API --launch-profile https`). Because the
+browser only talks to the dev server, no CORS setup is needed in development; `Cors:Origins` still allows
+`http://localhost:4200` for direct calls.
+
+Sign in with any demo user (password `Passw0rd!`); the login page has a drop-down with all ten roles. The sidebar shows only
+the screens the user's permissions allow, route guards block the rest and the `*appCan` directive hides buttons – but the
+API checks every permission again, so the UI is a convenience, not the security boundary.
+
+Structure:
+
+| Folder | Content |
+|---|---|
+| `core/` | `api-endpoints.ts`, `permissions.ts`, `app-routes.ts` (no string literals in components), models, auth service + interceptor + guard + directive, error interceptor, toast service |
+| `shared/` | data table with paging, KPI card, status badge, Chart.js wrapper, BI filter bar, formatting helpers |
+| `layout/` | shell (sidebar + header), navigation definition with the permission per item, home redirect |
+| `features/` | `dashboards`, `sales`, `operations`, `warehouse`, `procurement`, `vendors`, `finance`, `hr`, `admin`, `login` |
 
 ---
 
 ## 7. Docker
 
-**Planned files** – to be added to the repository root.
+Files in the repository: `Dockerfile` (API, repository root as build context), `frontend/Dockerfile` (Node build → nginx),
+`frontend/nginx.conf` (SPA fallback + proxy of `/api` to the API container), `docker-compose.yml`, `.dockerignore`.
 
-`src/ShipmentERP.API/Dockerfile`:
-
-```dockerfile
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
-WORKDIR /src
-COPY . .
-RUN dotnet publish src/ShipmentERP.API/ShipmentERP.API.csproj -c Release -o /app/publish
-
-FROM mcr.microsoft.com/dotnet/aspnet:8.0
-WORKDIR /app
-COPY --from=build /app/publish .
-ENV ASPNETCORE_URLS=http://+:8080
-EXPOSE 8080
-ENTRYPOINT ["dotnet", "ShipmentERP.API.dll"]
+```bash
+docker compose up --build
 ```
 
-`docker-compose.yml`:
+| Service | URL | Notes |
+|---|---|---|
+| `frontend` | http://localhost:8081 | nginx serves the Angular build and proxies `/api` → `api:8080` (same origin, no CORS) |
+| `api` | http://localhost:8080/swagger | `ASPNETCORE_ENVIRONMENT=Development` → migrations + demo seed on start |
+| `sqlserver` | localhost,1433 | SQL Server 2022, data in the `sqldata` volume; the API waits for its health check |
 
-```yaml
-services:
-  sql:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: "${SA_PASSWORD}"
-    ports: ["1433:1433"]
-    volumes: ["sqldata:/var/opt/mssql"]
+Secrets have demo defaults; override them with a `.env` file next to `docker-compose.yml` (not committed):
 
-  api:
-    build: { context: ., dockerfile: src/ShipmentERP.API/Dockerfile }
-    depends_on: [sql]
-    environment:
-      ASPNETCORE_ENVIRONMENT: Development        # Development = auto-migrate + seed for the demo
-      ConnectionStrings__Default: "Server=sql,1433;Database=ShipmentERP;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True"
-      Jwt__SigningKey: "${JWT_SIGNING_KEY}"
-    ports: ["8080:8080"]
-
-  seq:
-    image: datalust/seq:latest
-    environment: { ACCEPT_EULA: "Y" }
-    ports: ["5341:80"]
-
-volumes:
-  sqldata:
+```
+SA_PASSWORD=<strong password>
+JWT_SIGNING_KEY=<at least 32 characters>
 ```
 
-Run with a `.env` file (not committed) containing `SA_PASSWORD` and `JWT_SIGNING_KEY`, then `docker compose up --build` → Swagger at `http://localhost:8080/swagger`. Note: in Development the app uses HTTPS redirection; behind the container use `http://` or configure a certificate.
+Reset the demo data: `docker compose down -v` (removes the volume), then `docker compose up`.
+
+The API container listens on HTTP only; `UseHttpsRedirection` logs a warning that no HTTPS port is configured and leaves
+requests alone. In production, terminate TLS at a reverse proxy or load balancer.
 
 ---
 
 ## 8. CI with GitHub Actions
 
-**Planned** `.github/workflows/ci.yml`:
+`.github/workflows/ci.yml` runs on every push to `main`/`master` and on pull requests:
 
-```yaml
-name: ci
-on: [push, pull_request]
-jobs:
-  build-test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: 8.0.x }
-      - run: dotnet restore ShipmentERP.slnx
-      - run: dotnet build ShipmentERP.slnx -c Release --no-restore
-      - run: dotnet test ShipmentERP.slnx -c Release --no-build --logger trx --collect:"XPlat Code Coverage"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: test-results, path: "**/TestResults/**" }
-```
+| Job | What it does |
+|---|---|
+| `backend` | restore, Release build, unit + architecture tests (`--filter FullyQualifiedName!~IntegrationTests`), uploads the `.trx` results |
+| `integration` | starts a SQL Server 2022 **service container**, sets `SHIPMENTERP_TEST_CONNECTION`, runs the integration tests, uploads results |
+| `frontend` | Node 20, `npm install`, `npm run build` (fails on template or type errors) |
+| `docker` | builds both images after `backend` and `frontend` pass, so a broken Dockerfile fails the pipeline |
 
-Integration tests will add a `services: mssql` container to this job.
+Test results are attached to each run as artifacts (`unit-test-results`, `integration-test-results`).
 
 ---
 
@@ -262,4 +264,7 @@ Hosting options: Azure App Service + Azure SQL (simplest), or containers on Azur
 | `.slnx` cannot be opened | update Visual Studio / .NET SDK, or build the projects directly: `dotnet build src/ShipmentERP.API` |
 | Approval approved but no sales order appears | the outbox runs every 2 s; wait and refresh. If it still does not appear, check `outbox.OutboxMessages.Error` and the log |
 | 403 on an endpoint | the logged-in role lacks the permission; see the matrix in `ERP_Architecture.md` §6.3 |
-| 422 `Shipment.NoWarehouse` on dispatch | send a `warehouseId` in the dispatch body (any GUID until the Warehouse module exists) |
+| 422 `Shipment.NoWarehouse` on dispatch | send the `warehouseId` of an existing warehouse in the dispatch body |
+| `npm start` shows `ECONNREFUSED` / 504 for `/api` | the API is not running on `https://localhost:7204`; start it with the `https` launch profile or change `proxy.conf.json` |
+| Integration tests fail with a connection error | LocalDB is not installed: set `SHIPMENTERP_TEST_CONNECTION` to another SQL Server (see §5) |
+| `docker compose up` – API exits right after start | SQL Server took longer than the health check; run `docker compose up` again (data is kept in the volume) |

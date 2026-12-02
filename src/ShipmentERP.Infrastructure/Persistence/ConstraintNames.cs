@@ -29,6 +29,14 @@ internal static class ConstraintNames
     private const string AmountPaid = nameof(AmountPaid);
     private const string ActivePerPurchaseOrder = nameof(ActivePerPurchaseOrder);
     private const string Target = nameof(Target);
+    private const string Capacity = nameof(Capacity);
+    private const string Volume = nameof(Volume);
+    private const string Scores = nameof(Scores);
+    private const string PerPurchaseOrder = nameof(PerPurchaseOrder);
+    private const string Times = nameof(Times);
+    private const string Period = nameof(Period);
+    private const string Rate = nameof(Rate);
+    private const string Discount = nameof(Discount);
 
     public const string ApprovalPoliciesRange = Check + Separator + Tables.ApprovalPolicies + Separator + Range;
     public const string CustomersCreditLimit = Check + Separator + Tables.Customers + Separator + CreditLimit;
@@ -51,6 +59,15 @@ internal static class ConstraintNames
     public const string PurchaseRequestsActivePerShipment = UniqueIndex + Separator + Tables.PurchaseRequests + Separator + ActivePerShipment;
     public const string VendorQuotationsSelected = UniqueIndex + Separator + Tables.VendorQuotations + Separator + Selected;
     public const string PurchaseOrdersActivePerRequest = UniqueIndex + Separator + Tables.PurchaseOrders + Separator + ActivePerRequest;
+    public const string VendorEvaluationsScores = Check + Separator + Tables.VendorEvaluations + Separator + Scores;
+    public const string VendorEvaluationsPerPurchaseOrder = UniqueIndex + Separator + Tables.VendorEvaluations + Separator + PerPurchaseOrder;
+
+    public const string AttendanceRecordsTimes = Check + Separator + Tables.AttendanceRecords + Separator + Times;
+    public const string VendorContractsPeriod = Check + Separator + Tables.VendorContracts + Separator + Period;
+    public const string VendorServiceRatesRate = Check + Separator + Tables.VendorServiceRates + Separator + Rate;
+    public const string VendorServiceRatesTransitDays = Check + Separator + Tables.VendorServiceRates + Separator + TransitDays;
+    public const string CustomerContractsPeriod = Check + Separator + Tables.CustomerContracts + Separator + Period;
+    public const string CustomerContractsDiscount = Check + Separator + Tables.CustomerContracts + Separator + Discount;
 
     public const string CustomerInvoicesAmountPaid = Check + Separator + Tables.CustomerInvoices + Separator + AmountPaid;
     public const string CustomerInvoicesDates = Check + Separator + Tables.CustomerInvoices + Separator + Dates;
@@ -62,4 +79,9 @@ internal static class ConstraintNames
     public const string PaymentsAmount = Check + Separator + Tables.Payments + Separator + Amount;
     public const string PaymentsTarget = Check + Separator + Tables.Payments + Separator + Target;
     public const string ExpensesAmount = Check + Separator + Tables.Expenses + Separator + Amount;
+
+    public const string WarehousesCapacity = Check + Separator + Tables.Warehouses + Separator + Capacity;
+    public const string InventoryItemsQuantity = Check + Separator + Tables.InventoryItems + Separator + Quantity;
+    public const string InventoryItemsVolume = Check + Separator + Tables.InventoryItems + Separator + Volume;
+    public const string InventoryMovementsQuantity = Check + Separator + Tables.InventoryMovements + Separator + Quantity;
 }

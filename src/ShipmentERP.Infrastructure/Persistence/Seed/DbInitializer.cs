@@ -11,6 +11,8 @@ using ShipmentERP.Domain.Organization;
 using ShipmentERP.Domain.ValueObjects;
 using ShipmentERP.Domain.Vendors;
 using ShipmentERP.Infrastructure.Identity;
+using ShipmentERP.Application.Common;
+using ShipmentERP.Domain.Warehousing;
 
 namespace ShipmentERP.Infrastructure.Persistence.Seed;
 
@@ -27,14 +29,21 @@ public sealed class DbInitializer
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly RoleManager<ApplicationRole> _roleManager;
     private readonly ILogger<DbInitializer> _logger;
+    private readonly TimeProvider _timeProvider;
+    private readonly DemoHistorySeeder _history;
+    private readonly AgreementsSeeder _agreements;
 
     public DbInitializer(
-        AppDbContext db, UserManager<ApplicationUser> userManager, RoleManager<ApplicationRole> roleManager, ILogger<DbInitializer> logger)
+        AppDbContext db, UserManager<ApplicationUser> userManager, RoleManager<ApplicationRole> roleManager, ILogger<DbInitializer> logger,
+        TimeProvider timeProvider, DemoHistorySeeder history, AgreementsSeeder agreements)
     {
         _db = db;
         _userManager = userManager;
         _roleManager = roleManager;
         _logger = logger;
+        _timeProvider = timeProvider;
+        _history = history;
+        _agreements = agreements;
     }
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -42,11 +51,56 @@ public sealed class DbInitializer
         await _db.Database.MigrateAsync(cancellationToken);
         await SyncRolesAsync();
 
-        if (await _db.Companies.AnyAsync(cancellationToken))
+        if (!await _db.Companies.AnyAsync(cancellationToken))
+        {
+            _logger.LogInformation("Seeding demo data");
+            await SeedBusinessDataAsync(cancellationToken);
+        }
+
+        await SeedWarehousesAsync(cancellationToken);
+        await _history.SeedAsync(cancellationToken);
+        await _agreements.SeedAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Warehouses and opening stock. Runs on its own so databases seeded before the Warehouse module existed get them too.
+    /// </summary>
+    private async Task SeedWarehousesAsync(CancellationToken ct)
+    {
+        if (await _db.Warehouses.AnyAsync(ct))
             return;
 
-        _logger.LogInformation("Seeding demo data");
-        await SeedBusinessDataAsync(cancellationToken);
+        var customers = await _db.Customers.ToDictionaryAsync(c => c.Code, ct);
+        var storageProvider = await _db.Vendors.FirstOrDefaultAsync(v => v.Code == SeedCodes.StorageProvider, ct);
+        if (customers.Count == 0 || storageProvider is null)
+            return;
+
+        _logger.LogInformation("Seeding warehouses and opening stock");
+
+        var cairo = Warehouse.Create("WH-CAI", "Cairo Ring Road Hub", Address.Create("Ring Road km 20", "Cairo", "Egypt"), 5_000m);
+        var alexandria = Warehouse.Create("WH-ALX", "Alexandria Port Warehouse", Address.Create("El Max Port Road", "Alexandria", "Egypt"), 3_000m);
+        var ismailia = Warehouse.Create("WH-ISM", "Ismailia Free Zone (rented)", Address.Create("Free Zone Block 7", "Ismailia", "Egypt"),
+            2_000m, storageProvider.Id);
+        _db.Warehouses.AddRange(cairo, alexandria, ismailia);
+
+        var now = _timeProvider.UtcNow();
+        (Warehouse Warehouse, string Customer, string Sku, string Description, decimal VolumeCbm, decimal Quantity)[] openingStock =
+        {
+            (cairo, "C-1001", "TV-55", "LED TV 55 inch, boxed", 0.25m, 400m),
+            (cairo, "C-1001", "LAPTOP-15", "Laptop 15 inch, boxed", 0.02m, 1_000m),
+            (cairo, "C-1004", "RICE-25KG", "Rice bag 25 kg", 0.04m, 3_000m),
+            (alexandria, "C-1002", "FABRIC-ROLL", "Cotton fabric roll", 0.10m, 2_000m),
+            (ismailia, "C-1003", "VACCINE-BOX", "Cold-chain vaccine box", 0.01m, 5_000m)
+        };
+
+        foreach (var line in openingStock)
+        {
+            var item = InventoryItem.Register(line.Warehouse.Id, customers[line.Customer].Id, line.Sku, line.Description, line.VolumeCbm);
+            item.Receive(line.Quantity, SeedCodes.OpeningStockReference, now);
+            _db.InventoryItems.Add(item);
+        }
+
+        await _db.SaveChangesAsync(ct);
     }
 
     private async Task SyncRolesAsync()
@@ -135,13 +189,13 @@ public sealed class DbInitializer
         _db.Employees.AddRange(driverEmployees);
 
         // ---------- Vendors & drivers ----------
-        var fastLane = Vendor.Register("V-CAR-01", "FastLane Trucking", VendorType.Carrier, "ops@fastlane.test", "+20 2 2345 6789",
+        var fastLane = Vendor.Register(SeedCodes.FastLaneCarrier, "FastLane Trucking", VendorType.Carrier, "ops@fastlane.test", "+20 2 2345 6789",
             Address.Create("12 Industrial Zone", "10th of Ramadan", "Egypt"), "EG-411-000-111");
-        var sinai = Vendor.Register("V-CAR-02", "Sinai Freight Co.", VendorType.Carrier, "dispatch@sinaifreight.test", "+20 69 360 1122",
+        var sinai = Vendor.Register(SeedCodes.SinaiCarrier, "Sinai Freight Co.", VendorType.Carrier, "dispatch@sinaifreight.test", "+20 69 360 1122",
             Address.Create("Port Road 4", "Suez", "Egypt"), "EG-411-000-222");
         var deltaHaulage = Vendor.Register("V-CAR-03", "Delta Haulage", VendorType.Carrier, "info@deltahaulage.test", null,
             Address.Create("Ring Road km 12", "Tanta", "Egypt"));
-        var canal = Vendor.Register("V-WH-01", "Canal Storage Services", VendorType.WarehouseProvider, "contact@canalstorage.test", "+20 64 333 4455",
+        var canal = Vendor.Register(SeedCodes.StorageProvider, "Canal Storage Services", VendorType.WarehouseProvider, "contact@canalstorage.test", "+20 64 333 4455",
             Address.Create("Free Zone Block 7", "Ismailia", "Egypt"), "EG-411-000-333");
         fastLane.Approve();
         sinai.Approve();
@@ -157,7 +211,7 @@ public sealed class DbInitializer
             Driver.CreateExternal(sinai.Id, "Ramy Fouad", "+20 122 333 4444", "EG-DL-200302", licenseExpiry));
 
         // ---------- Customers ----------
-        var delta = Customer.Create("C-1001", "Delta Electronics", "procurement@deltaelectronics.test", "+20 2 2790 1000",
+        var delta = Customer.Create(SeedCodes.DeltaCustomer, "Delta Electronics", "procurement@deltaelectronics.test", "+20 2 2790 1000",
             Address.Create("90 Street, Fifth Settlement", "New Cairo", "Egypt"), 500_000m, 30, "EG-200-555-001");
         delta.AddContact("Rania Farouk", "rania.farouk@deltaelectronics.test", "+20 100 111 2222", "Logistics Manager", true);
         delta.AddContact("Sherif Lotfy", "sherif.lotfy@deltaelectronics.test", null, "Accountant", false);
@@ -166,7 +220,7 @@ public sealed class DbInitializer
             Address.Create("Borg El Arab Industrial Area", "Alexandria", "Egypt"), 250_000m, 45, "EG-200-555-002");
         alexTextiles.AddContact("Hoda Mansour", "hoda.mansour@alextextiles.test", "+20 101 222 3333", "Supply Chain Lead", true);
 
-        var redSeaPharma = Customer.Create("C-1003", "Red Sea Pharma", "supply@redseapharma.test", "+20 65 344 3000",
+        var redSeaPharma = Customer.Create(SeedCodes.RedSeaCustomer, "Red Sea Pharma", "supply@redseapharma.test", "+20 65 344 3000",
             Address.Create("El Kawther District", "Hurghada", "Egypt"), 750_000m, 30, "EG-200-555-003");
         redSeaPharma.AddContact("Mostafa Zaki", "mostafa.zaki@redseapharma.test", "+20 102 333 4444", "Distribution Manager", true);
 

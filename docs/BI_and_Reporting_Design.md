@@ -1,7 +1,7 @@
 # BI and Reporting Design
 
 > Part 5 of Task 9 – management dashboards and reporting.
-> Date: 1 December 2026. Status: **Planned** – this is the design the BI module will be built from. The transactional tables and indexes it reads from already exist for Sales, Operations, Vendors and Approvals.
+> Date: 2 December 2026. Status: **Implemented**. Section 0 describes the code as built; sections 1–9 are the design it follows, with the differences noted in 0.4.
 
 ### Coverage of the Part 5 requirements
 
@@ -19,6 +19,67 @@
 | How dashboard numbers stay consistent with transactional data | [8](#8-consistency-with-transactional-data) |
 | Part 11: How does BI obtain data from multiple modules? | [2](#2-architecture) |
 | Part 11: How does Finance calculate shipment profitability? | [6.2](#62-shipment-profitability) |
+
+---
+
+## 0. As implemented
+
+### 0.1 Code map
+
+| Concern | Class / file (`ShipmentERP.Application/Reporting`) |
+|---|---|
+| Shared filter + validation | `DashboardFilter`, `DashboardFilterValidator` |
+| One filter → same records everywhere | `ReportingScope` (`ReportShipments`, `ReportCustomerInvoices`, `ReportVendorCosts`, `ReportAccruedOrders`, `ReportExpenses`) |
+| KPI definitions (business rules, in the Domain) | `ShipmentMetrics` (`InProgressStatuses`, `OpenStatuses`, `DelayedOn(today)`, `IsLateDelivery`), `CustomerInvoice.ReceivableStatuses`, `VendorInvoice.ConfirmedCostStatuses` / `PayableStatuses`, `ShipmentProfitability` (profit and margin), `VendorEvaluation.CombineScores` |
+| Money figures (P&L, receivables aging, payables) | `FinancialSummaryReader` (aggregate SQL sums) |
+| Delivery performance (on-time rate, average days) | `DeliveryStatistics` |
+| Dashboards | `GetExecutiveDashboard`, `GetOperationsDashboard`, `GetFinanceDashboard`, `GetVendorDashboard` |
+| Drill-down | `GetDashboardShipments` (`metric` = All, InProgress, Delivered, Delayed, Cancelled) |
+| Export | `ExportDashboard` → `IDashboardReportBuilder` (one per dashboard, runs the dashboard query) → `IReportExporter` (`ExcelReportExporter` with ClosedXML, `PdfReportExporter` with QuestPDF, in Infrastructure) |
+| API | `DashboardsController` – `/api/dashboards/{executive,operations,finance,vendors}`, `/shipments`, `/{dashboard}/export?format=Excel|Pdf` |
+
+### 0.2 Metric definitions as built
+
+| Metric | Definition in code |
+|---|---|
+| Total shipments | shipments in the period (planned pick-up date), excluding Cancelled |
+| In progress / Delivered / Cancelled | status in `ShipmentMetrics.InProgressStatuses` / `Delivered` / `Cancelled` |
+| Delayed | `ShipmentMetrics.DelayedOn(today)`: status Delayed, or still open after the planned delivery date |
+| Revenue | Σ `CustomerInvoice.Subtotal` of active invoices by invoice date |
+| Carrier costs | Σ `VendorInvoice.Total` with a confirmed-cost status, by invoice date |
+| Accrued carrier costs | Σ amount of **approved purchase orders without a confirmed vendor invoice** (known but not yet billed) |
+| Other expenses | Σ `Expense.Amount` by incurred date |
+| Profit, margin, `isEstimate` | computed by `ShipmentProfitability` – the same rule that prices one shipment prices the company |
+| Receivables aging | open invoices (`ReceivableStatuses`), outstanding = Total − AmountPaid, buckets current / 1–30 / 31–60 / > 60 days past due, as of today |
+| Payables | approved, not fully paid vendor invoices, as of today |
+| Average delivery days | mean of (delivered − dispatched) over delivered shipments |
+| On-time rate | delivered not late ÷ delivered (`ShipmentMetrics.IsLateDelivery`) |
+| Warehouse utilisation | Σ (quantity on hand × volume per unit) ÷ capacity, per warehouse |
+| Vendor quality | average of the procurement evaluations (on time, quality, communication, 1–5) in the period |
+| Department KPIs (executive) | Sales conversion (converted ÷ issued quotations), delivery performance, overall warehouse utilisation, open purchase requests / POs awaiting approval / approved POs, active employees / on leave / available drivers |
+
+### 0.3 How the numbers stay consistent
+
+1. **No copies.** Every figure is computed at request time from the transactional tables (`AsNoTracking`, `SUM`/`COUNT`/`GROUP BY` in SQL).
+2. **One scope per filter.** Dashboards, drill-down and export all go through `ReportingScope`, so the same filter selects the same rows. The drill-down list for a figure therefore adds up to that figure (ERP-14).
+3. **One definition per KPI, in the domain.** Reporting applies `ShipmentMetrics`, the status sets on the invoices and `ShipmentProfitability`; it never re-implements a business rule.
+4. **Exports run the dashboard query.** `DashboardReportBuilder<T>` sends the same MediatR query as the screen, then lays the result out as tables (headers derived from property names), so an export can never differ from the dashboard.
+5. **Uniqueness in the database.** One active invoice per shipment, one active vendor invoice per PO, one active PO per purchase request, one evaluation per PO (filtered unique indexes) – documents cannot be counted twice.
+6. **Event lag is visible, not hidden.** Automatic documents (customer invoice on delivery) are created by outbox handlers within seconds; until then the profitability shows the order value as an estimate (`revenueIsInvoiced = false`).
+
+### 0.4 Differences from the original design
+
+| Design | Built | Why |
+|---|---|---|
+| SQL views in a `bi` schema | LINQ aggregate queries through `ReportingScope` | keeps one code path, typed and testable, and no migration per metric change; the queries translate to the same `GROUP BY` SQL. Views/materialised facts remain the scaling step (section 9) |
+| Period on `CreatedAtUtc` | period on the business date (planned pick-up, invoice date, incurred date) | business dates are what managers filter by and they are stable for historical (seeded) data |
+| Vendor score 0–100 from damage and invoice accuracy | average of explicit procurement evaluations (1–5) | evaluations are recorded data (`VendorEvaluation`) rather than an inferred formula |
+| AP aging buckets | AP total outstanding | sufficient for the prototype; the AR aging query shows the pattern |
+| `/api/reports/{report}` | `/api/dashboards/shipments` (drill-down) + invoice/payment list endpoints with filters | the existing module endpoints already serve the record lists |
+
+### 0.5 Demo data for the dashboards
+
+On first start the seeder creates about 60 shipments over the last six months through the domain model (request → quotation → order → shipment → purchase order → dispatch → delivery → invoices → payments, with some late, delayed, cancelled and unpaid cases), monthly warehouse rent as an overhead, vendor evaluations, warehouses with opening stock, contracts and two weeks of attendance. Domain events are cleared for this history so it does not send e-mails or create invoices twice.
 
 ---
 
@@ -40,9 +101,9 @@ flowchart LR
       S[(sales.*)]
       O[(ops.*)]
       V[(vendor.*)]
-      P[(proc.* planned)]
-      F[(fin.* planned)]
-      W[(wh.* planned)]
+      P[(proc.*)]
+      F[(fin.*)]
+      W[(wh.*)]
     end
     S & O & V & P & F & W --> BV[bi.* SQL views<br/>one row per shipment / invoice / month]
     BV --> Q[Reporting module<br/>MediatR queries, Dapper or EF raw SQL<br/>AsNoTracking]
@@ -230,7 +291,7 @@ GROUP BY DATEFROMPARTS(YEAR(IssueDate), MONTH(IssueDate), 1)
 ORDER BY Month;
 ```
 
-### 6.4 API contract (planned)
+### 6.4 API contract (original plan – see 0.1 for the built endpoints)
 
 | Endpoint | Permission | Returns |
 |---|---|---|
@@ -260,7 +321,7 @@ All accept the filter parameters from section 4.
 |---|---|
 | Dashboard shows a different number than the source screens | Metrics are views/queries over the live transactional tables, not copies; one predicate per metric shared by aggregate, drill-down and export |
 | Revenue in Sales ≠ revenue in Finance | Sales order totals are copied once from the approved quotation and are immutable; invoices are generated from the order; DB check `Total = Subtotal + TaxAmount` |
-| A document is counted twice | unique indexes: one sales order per quotation, one invoice per shipment (planned), one active assignment per shipment |
+| A document is counted twice | unique indexes: one sales order per quotation, one active invoice per shipment, one active vendor invoice per PO, one active assignment per shipment |
 | Event not yet processed (e.g. invoice not created yet after delivery) | dashboards show the state of the source of truth; outbox lag is seconds; an "unprocessed events" indicator (`OutboxMessages` with `ProcessedOnUtc IS NULL`) is shown to admins |
 | Time-zone mistakes in monthly figures | all event timestamps stored UTC; month grouping uses the company time zone (Africa/Cairo) in one function |
 | Someone edits a historical document | approved/converted documents are immutable in the domain; changes are visible in the audit log |

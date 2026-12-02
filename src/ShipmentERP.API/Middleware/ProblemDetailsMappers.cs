@@ -4,6 +4,8 @@ using ShipmentERP.Application.Common.Exceptions;
 using ShipmentERP.Domain.Common;
 using Titles = ShipmentERP.API.Middleware.ProblemDetailsConstants.Titles;
 using ExtensionKeys = ShipmentERP.API.Middleware.ProblemDetailsConstants.Extensions;
+using Details = ShipmentERP.API.Middleware.ProblemDetailsConstants.Details;
+using Microsoft.EntityFrameworkCore;
 
 namespace ShipmentERP.API.Middleware;
 
@@ -72,12 +74,20 @@ internal sealed class ForbiddenAccessExceptionMapper : ProblemDetailsMapper<Forb
         Problem(StatusCodes.Status403Forbidden, Titles.Forbidden, exception.Message, exception.Code);
 }
 
+/// <summary>Optimistic concurrency (e.g. two dispatches of the same stock at once): the losing request gets 409.</summary>
+internal sealed class ConcurrencyConflictMapper : ProblemDetailsMapper<DbUpdateConcurrencyException>
+{
+    protected override ProblemDetails Map(DbUpdateConcurrencyException exception) =>
+        Problem(StatusCodes.Status409Conflict, Titles.ConcurrencyConflict, Details.ConcurrencyConflict);
+}
+
 internal static class ProblemDetailsMapperRegistration
 {
     public static IServiceCollection AddProblemDetailsMappers(this IServiceCollection services)
     {
         services.AddSingleton<IProblemDetailsMapper, ValidationExceptionMapper>();
         services.AddSingleton<IProblemDetailsMapper, BusinessRuleExceptionMapper>();
+        services.AddSingleton<IProblemDetailsMapper, ConcurrencyConflictMapper>();
         services.AddSingleton<IProblemDetailsMapper, NotFoundExceptionMapper>();
         services.AddSingleton<IProblemDetailsMapper, AuthenticationFailedExceptionMapper>();
         services.AddSingleton<IProblemDetailsMapper, ForbiddenAccessExceptionMapper>();

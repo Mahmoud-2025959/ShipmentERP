@@ -46,5 +46,26 @@ public sealed class ApprovalPolicy : AuditableEntity
         amount >= MinAmount &&
         (MaxAmount is null || amount < MaxAmount.Value);
 
+    public void Change(string name, decimal minAmount, decimal? maxAmount, string requiredRole, Guid? approverDepartmentId)
+    {
+        Guard.NotNegative(minAmount, ApprovalPolicyFields.MinAmount);
+        if (maxAmount.HasValue && maxAmount.Value <= minAmount)
+            throw new BusinessRuleException(ApprovalPolicyErrors.InvalidAmountRange);
+
+        Name = Guard.NotEmpty(name, ApprovalPolicyFields.Name);
+        MinAmount = minAmount;
+        MaxAmount = maxAmount;
+        RequiredRole = Guard.NotEmpty(requiredRole, ApprovalPolicyFields.RequiredRole);
+        ApproverDepartmentId = approverDepartmentId;
+    }
+
+    /// <summary>Two policies overlap when they cover the same document type and share part of their amount range.</summary>
+    public bool Overlaps(ApprovalPolicy other) =>
+        other.DocumentType == DocumentType &&
+        MinAmount < (other.MaxAmount ?? decimal.MaxValue) &&
+        other.MinAmount < (MaxAmount ?? decimal.MaxValue);
+
+    public void Activate() => IsActive = true;
+
     public void Deactivate() => IsActive = false;
 }

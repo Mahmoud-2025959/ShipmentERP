@@ -11,7 +11,7 @@ using ShipmentERP.Domain.Shipments;
 namespace ShipmentERP.Application.Finance;
 
 public sealed record GetCustomerInvoicesQuery(
-    Guid? CustomerId, CustomerInvoiceStatus? Status, bool? OverdueOnly, int Page = 1, int PageSize = 20)
+    Guid? CustomerId, CustomerInvoiceStatus? Status, bool? OverdueOnly, Guid? ShipmentId = null, int Page = 1, int PageSize = 20)
     : IRequest<PagedResult<CustomerInvoiceDto>>;
 
 internal sealed class GetCustomerInvoicesHandler : IRequestHandler<GetCustomerInvoicesQuery, PagedResult<CustomerInvoiceDto>>
@@ -31,6 +31,7 @@ internal sealed class GetCustomerInvoicesHandler : IRequestHandler<GetCustomerIn
         var invoices = _db.CustomerInvoices.AsNoTracking();
         if (request.CustomerId.HasValue) invoices = invoices.Where(i => i.CustomerId == request.CustomerId);
         if (request.Status.HasValue) invoices = invoices.Where(i => i.Status == request.Status);
+        if (request.ShipmentId.HasValue) invoices = invoices.Where(i => i.ShipmentId == request.ShipmentId);
         if (request.OverdueOnly == true)
             invoices = invoices.Where(i => InvoiceProjections.OpenCustomerStatuses.Contains(i.Status) && i.DueDate < today);
 

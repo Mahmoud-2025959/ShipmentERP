@@ -6,7 +6,7 @@ using ShipmentERP.Application.Customers;
 
 namespace ShipmentERP.API.Controllers;
 
-public sealed class CustomersController : ApiControllerBase
+public sealed partial class CustomersController : ApiControllerBase
 {
     [HttpGet]
     [Authorize(Policy = Permissions.CustomersRead)]
@@ -52,6 +52,4 @@ public sealed class CustomersController : ApiControllerBase
         await Sender.Send(new SetCustomerActiveCommand(id, false), ct);
         return NoContent();
     }
-
-    public sealed record UpdateCustomerRequest(string Name, string Email, string? Phone, AddressDto BillingAddress);
 }

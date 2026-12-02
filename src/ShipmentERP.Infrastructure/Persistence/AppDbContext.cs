@@ -15,6 +15,7 @@ using ShipmentERP.Infrastructure.Persistence.Outbox;
 using ShipmentERP.Domain.Procurement;
 using ShipmentERP.Domain.Finance;
 using ShipmentERP.Domain.Notifications;
+using ShipmentERP.Domain.Warehousing;
 
 namespace ShipmentERP.Infrastructure.Persistence;
 
@@ -45,11 +46,19 @@ public sealed class AppDbContext : IdentityDbContext<ApplicationUser, Applicatio
     public DbSet<ApprovalRequest> ApprovalRequests => Set<ApprovalRequest>();
     public DbSet<PurchaseRequest> PurchaseRequests => Set<PurchaseRequest>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+    public DbSet<VendorEvaluation> VendorEvaluations => Set<VendorEvaluation>();
+    public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
+    public DbSet<VendorContract> VendorContracts => Set<VendorContract>();
+    public DbSet<CustomerContract> CustomerContracts => Set<CustomerContract>();
+    public DbSet<CustomerInteraction> CustomerInteractions => Set<CustomerInteraction>();
     public DbSet<CustomerInvoice> CustomerInvoices => Set<CustomerInvoice>();
     public DbSet<VendorInvoice> VendorInvoices => Set<VendorInvoice>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Expense> Expenses => Set<Expense>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<Warehouse> Warehouses => Set<Warehouse>();
+    public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
+    public DbSet<InventoryMovement> InventoryMovements => Set<InventoryMovement>();
 
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();

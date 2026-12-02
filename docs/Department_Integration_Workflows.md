@@ -1,9 +1,9 @@
 # Department Integration Workflows
 
 > Part 4 of Task 9 – how departments depend on each other and share business data.
-> Date: 1 December 2026.
+> Date: 2 December 2026. All 16 steps are implemented.
 
-The task says the main objective is **not** separate CRUD applications, but departments that react to each other's business events. This document shows how the 16-step end-to-end scenario runs through the modules, which events connect them, and how each integration rule is enforced. Steps are marked **Implemented** or **Planned** against the current code.
+The task says the main objective is **not** separate CRUD applications, but departments that react to each other's business events. This document shows how the 16-step end-to-end scenario runs through the modules, which events connect them, and how each integration rule is enforced. Every step is marked with its status against the current code (all **Implemented**).
 
 ### Coverage of the Part 4 requirements
 
@@ -13,7 +13,7 @@ The task says the main objective is **not** separate CRUD applications, but depa
 | Business events trigger downstream processes | [3](#3-business-event-catalogue) |
 | Integration rules (7 rules) | [4](#4-integration-rules-and-how-they-are-enforced) |
 | At least three sequence diagrams | [5](#5-sequence-diagrams) (five diagrams) |
-| Rejection and exception paths | [5.4](#54-rejection-path-quotation-rejected-and-revised-implemented), [5.5](#55-exception-path-vendor-delivery-delayed-implemented-notifications-planned) |
+| Rejection and exception paths | [5.4](#54-rejection-path-quotation-rejected-and-revised-implemented), [5.5](#55-exception-path-vendor-delivery-delayed-implemented) |
 | How a sales order becomes a shipment (Part 11 question) | [5.2](#52-sales-order--shipment--external-carrier--purchase-order) |
 | How Procurement communicates with Operations (Part 11 question) | [6.1](#61-how-does-procurement-communicate-with-operations) |
 | How inconsistent data between departments is prevented (Part 11 question) | [6.2](#62-how-is-inconsistent-data-between-departments-prevented) |
@@ -45,20 +45,20 @@ flowchart LR
 | 2 | Sales creates a quotation and sends it for approval | Sales → Approvals | `POST /api/quotations`, add lines, `POST /api/quotations/{id}/submit`. `ApprovalWorkflow` picks the policy by amount and opens an `ApprovalRequest` for the required role | `QuotationSubmittedForApproval`, `ApprovalRequested` | **Implemented** |
 | 3 | After approval the quotation becomes a sales order | Approvals → Sales | Approver calls `POST /api/approvals/{id}/approve` → `ApprovalRequestApproved` → Sales handler approves quotation → `QuotationApproved` → handler converts it to a sales order with the same values | `ApprovalRequestApproved`, `QuotationApproved`, `SalesOrderCreated` | **Implemented** (automatic, with manual fallback endpoint) |
 | 4 | Operations converts the sales order into a shipment | Operations | `POST /api/shipments` with `salesOrderId`, planned dates. Origin, destination and cargo are copied from the order; order moves to `InFulfillment` | `ShipmentCreated` | **Implemented** |
-| 5 | Operations checks warehouse availability | Operations → Warehouse | Query stock/capacity of the warehouse before allocating it | – | **Planned** (warehouse id is recorded at dispatch) |
+| 5 | Operations checks warehouse availability | Operations → Warehouse | `GET /api/warehouses/{id}/availability?customerId=…` returns the customer's stock per SKU and the free capacity. Dispatch refuses an unknown/inactive warehouse (`IWarehouseDirectory`, owned by Operations, implemented by Warehouse) | – | **Implemented** |
 | 6 | If external transport is needed, Procurement requests vendor quotations | Operations → Procurement | `POST /api/shipments/{id}/require-external-carrier` → status `AwaitingCarrier` → event. `OpenPurchaseRequestWhenShipmentNeedsCarrier` opens a `PurchaseRequest` (idempotent, one in progress per shipment); Procurement records quotations from approved carriers (`POST /api/purchase-requests/{id}/quotations`) | `ShipmentRequiresExternalCarrier`, `PurchaseRequestOpened` | **Implemented** |
 | 7 | Procurement selects a carrier and creates a PO | Procurement | `POST /api/purchase-requests/{id}/quotations/{quotationId}/select` → draft `PurchaseOrder` with the quoted carrier and price, linked to shipment, request and quotation | `PurchaseOrderCreated` | **Implemented** |
 | 8 | Management approves the PO according to policy | Procurement → Approvals | Same approval engine as step 2; seeded policies: `< 20K` → OperationsManager (OPS dept), `≥ 20K` → GeneralManager | `ApprovalRequested`, `ApprovalRequestApproved` → `PurchaseOrderApproved` (rejected → `PurchaseOrderRejected`, request re-opened) | **Implemented** |
 | 9 | Operations assigns carrier and driver | Operations | `POST /api/shipments/{id}/assign`. Checks: vendor is an approved carrier, driver belongs to that carrier (or is internal when no carrier) | `ShipmentAssigned` | **Implemented**, including the check that an external carrier has an **approved PO** for the shipment (`ICarrierPurchaseVerifier`, owned by Operations, implemented by Procurement) |
-| 10 | Warehouse records the dispatch | Warehouse/Operations | `POST /api/shipments/{id}/dispatch` with `warehouseId` → status `Dispatched`. Warehouse handler will write an outgoing `InventoryMovement` | `ShipmentDispatched` | Dispatch **Implemented**, inventory movement **Planned** |
+| 10 | Warehouse records the dispatch | Warehouse → Operations | `POST /api/warehouses/{id}/dispatches { shipmentId, lines }`: one outgoing `InventoryMovement` per line (only the shipment customer's goods, stored in that warehouse, never below zero) and the shipment moves to `Dispatched` **in the same transaction** | `GoodsDispatched`, `ShipmentDispatched` | **Implemented** |
 | 11 | Status changes throughout transportation | Operations | `POST /api/shipments/{id}/status` (InTransit, OutForDelivery), `POST /api/shipments/{id}/delay`. Every change appends `ShipmentTracking` | `ShipmentStatusChanged`, `ShipmentDelayed` | **Implemented** |
-| 12 | Customer receives shipment notifications | Notifications | Handler on `ShipmentStatusChanged` sends e-mail to the customer's primary contact via `IEmailSender` (mock adapter) and logs a `Notification` | – | **Planned** (events implemented) |
-| 13 | Customer receives a delivery confirmation | Operations → Notifications | `POST /api/shipments/{id}/deliver` records receiver and POD reference, sets `WasLate` | `ShipmentDelivered` | Delivery **Implemented**, e-mail **Planned** |
-| 14 | Finance generates the customer invoice | Operations → Finance | Handler on `ShipmentDelivered` creates a draft `CustomerInvoice` from the sales order totals (one invoice per shipment) | `CustomerInvoiceIssued` | **Planned** |
-| 15 | Finance records vendor expenses and payments | Procurement → Finance | Vendor invoice matched to PO, approved by policy (FinanceOfficer), paid; recorded as shipment cost | `VendorInvoiceApproved`, `PaymentRecorded` | **Planned** (policy seeded) |
-| 16 | Management sees revenue, cost and profit | All → BI | Aggregated SQL views over sales, finance, procurement (see `BI_and_Reporting_Design.md`) | – | **Planned** |
+| 12 | Customer receives shipment notifications | Notifications | Handlers on `ShipmentStatusChanged` (Dispatched, InTransit, OutForDelivery) and `ShipmentDelayed` queue an e-mail to the customer (one per event and recipient); `NotificationDispatchWorker` sends it through `IEmailSender` (mock or SMTP) with retries | – | **Implemented** |
+| 13 | Customer receives a delivery confirmation | Operations → Notifications | `POST /api/shipments/{id}/deliver` records receiver and POD reference; handler on `ShipmentDelivered` e-mails the delivery confirmation | `ShipmentDelivered` | **Implemented** |
+| 14 | Finance generates the customer invoice | Operations → Finance | `IssueCustomerInvoiceWhenShipmentDelivered` issues a `CustomerInvoice` from the sales order totals with the customer's payment terms (one active invoice per shipment, filtered unique index); the customer is e-mailed | `CustomerInvoiceIssued` | **Implemented** |
+| 15 | Finance records vendor expenses and payments | Procurement → Finance | Procurement records the carrier bill against the approved PO (`POST /api/vendor-invoices`, amount ≤ PO) → approval policy "Vendor invoices" (FinanceOfficer) → `ApproveVendorInvoiceWhenApprovalApproved` → Finance pays it (`POST /api/vendor-invoices/{id}/payments`); other costs via `POST /api/expenses` | `VendorInvoiceReceived`, `VendorInvoiceApproved`, `VendorPaymentRecorded` | **Implemented** |
+| 16 | Management sees revenue, cost and profit | All → BI | `GET /api/shipments/{id}/profitability` and the four dashboards (`/api/dashboards/*`) aggregate sales, finance, procurement and operations live, with drill-down and Excel/PDF export (see `BI_and_Reporting_Design.md` §0) | – | **Implemented** |
 
-Closing the sales order: `SalesOrder.Complete()` (raises `SalesOrderCompleted`) exists in the domain; the Sales handler that calls it on `ShipmentDelivered` is **Planned**.
+Closing the sales order: `CompleteSalesOrderWhenShipmentDelivered` (Sales) calls `SalesOrder.Complete()` when the shipment is delivered. Carrier quotations can also be collected automatically (`POST /api/purchase-requests/{id}/request-quotes`): contract carriers quote their agreed route rate, the others are asked through the carrier API adapter.
 
 ---
 
@@ -67,25 +67,28 @@ Closing the sales order: `SalesOrder.Complete()` (raises `SalesOrderCompleted`) 
 | Event | Raised by (owner) | Consumed by | Effect downstream | Status |
 |---|---|---|---|---|
 | `CustomerCreated` | Sales/CRM | (BI) | – | Raised |
-| `ShipmentRequestReceived` | Sales | Notifications (planned) | acknowledge request to customer | Raised |
+| `ShipmentRequestReceived` | Sales | – | – | Raised |
 | `QuotationSubmittedForApproval` | Sales | – (informational) | – | Raised |
-| `ApprovalRequested` | Approvals | Notifications (planned) | notify users with the required role | Raised |
-| `ApprovalRequestApproved` | Approvals | **Sales** (quotation), **Procurement** (PO), Finance (vendor invoice, planned) | document moves to Approved | **Handled** for quotations and POs |
-| `ApprovalRequestRejected` | Approvals | **Sales**, Procurement (planned) | document moves to Rejected, reason kept | **Handled** for quotations |
+| `ApprovalRequested` | Approvals | **Notifications** | e-mail the users holding the required role (and department) | **Handled** |
+| `ApprovalRequestApproved` | Approvals | **Sales** (quotation), **Procurement** (PO), **Finance** (vendor invoice) | document moves to Approved | **Handled** |
+| `ApprovalRequestRejected` | Approvals | **Sales**, **Procurement**, **Finance** | document moves to Rejected, reason kept | **Handled** |
 | `QuotationApproved` | Sales | **Sales** | create sales order | **Handled** |
-| `QuotationRejected` | Sales | Notifications (planned) | notify sales agent | Raised |
-| `SalesOrderCreated` | Sales | Operations dashboard (planned) | appears in "orders to fulfil" | Raised |
+| `QuotationRejected` | Sales | – | – | Raised |
+| `SalesOrderCreated` | Sales | (dashboards read the table) | – | Raised |
 | `ShipmentCreated` | Operations | – | order → InFulfillment is done directly by `Shipment.CreateFromSalesOrder` in the same transaction | Raised |
 | `ShipmentRequiresExternalCarrier` | Operations | **Procurement** | open purchase request | **Handled** |
-| `PurchaseOrderApproved` | Procurement | Operations (assignment check reads it), Finance (planned) | carrier may be assigned | Raised |
+| `PurchaseOrderApproved` | Procurement | Operations (assignment check reads it), Finance/BI (accrued cost) | carrier may be assigned; cost shown as accrued until invoiced | Raised |
 | `PurchaseOrderRejected` / `PurchaseOrderCancelled` | Procurement | **Procurement** | purchase request back to `Quoted` | **Handled** |
-| `ShipmentAssigned` | Operations | Notifications (planned) | notify driver/carrier | Raised |
-| `ShipmentDispatched` | Operations | Warehouse (planned) | outgoing inventory movement | Raised |
-| `ShipmentStatusChanged` | Operations | Notifications (planned) | customer update | Raised |
-| `ShipmentDelayed` | Operations | Notifications, Vendor performance (planned) | exception on dashboards | Raised |
-| `ShipmentDelivered` | Operations | Sales (complete order), Finance (invoice), Notifications – all planned | – | Raised |
+| `ShipmentAssigned` | Operations | – | – | Raised |
+| `ShipmentDispatched` | Operations | (movements are written in the same transaction by the warehouse dispatch) | – | Raised |
+| `ShipmentStatusChanged` | Operations | **Notifications** | customer e-mail (Dispatched, InTransit, OutForDelivery) | **Handled** |
+| `ShipmentDelayed` | Operations | **Notifications**; dashboards (delayed KPI, delays by carrier) | customer e-mail; exception visible to Operations and Management | **Handled** |
+| `ShipmentDelivered` | Operations | **Sales** (complete order), **Finance** (issue invoice), **Notifications** (delivery confirmation) | – | **Handled** |
 | `SalesOrderCompleted` | Sales | – | – | Raised |
-| `VendorRegistered` | Vendors | Notifications (planned) | ask for vendor approval | Raised |
+| `VendorRegistered` | Vendors | – | – | Raised |
+| `CustomerInvoiceIssued` | Finance | **Notifications** | invoice e-mail to the customer | **Handled** |
+| `VendorInvoiceReceived` / `VendorInvoiceApproved` | Finance | Approvals / BI | approval request; confirmed cost | **Handled** |
+| `GoodsReceived` / `GoodsDispatched` / `GoodsLossReported` | Warehouse | audit log, dashboards | stock history, damage reporting | Raised |
 
 Rule for adding a new downstream process: **add a handler, do not change the module that raises the event.** This is how ERP-15 ("add a new shipment provider adapter, existing workflows unchanged") is satisfied.
 
@@ -148,7 +151,7 @@ sequenceDiagram
 
 ### 5.2 Sales order → shipment → external carrier → purchase order
 
-Steps 1–4 and 10–11 are implemented; Procurement steps (5–9) are the planned design.
+All steps in this diagram are implemented.
 
 ```mermaid
 sequenceDiagram
@@ -157,7 +160,8 @@ sequenceDiagram
     participant OPS as Operations module
     participant SAL as Sales module
     participant OBX as OutboxProcessor
-    participant PRC as Procurement module (planned)
+    participant PRC as Procurement module
+    participant CON as Vendor contracts
     participant CAR as ICarrierGateway (mock)
     participant APW as Approval workflow
     actor GM as General Manager
@@ -172,8 +176,10 @@ sequenceDiagram
     OPS->>OPS: status → AwaitingCarrier, raise ShipmentRequiresExternalCarrier
     OBX->>PRC: ShipmentRequiresExternalCarrier
     PRC->>PRC: create PurchaseRequest linked to shipment
-    PRC->>CAR: request rate quotes from approved carriers
-    CAR-->>PRC: VendorQuotations (price, transit days)
+    PRC->>CON: agreed rates of carriers with an effective contract for the route
+    CON-->>PRC: contract quotations (rate × weight, minimum charge)
+    PRC->>CAR: request rate quotes from the remaining approved carriers
+    CAR-->>PRC: market quotations (price, transit days)
     PRC->>PRC: officer selects best quote → PurchaseOrder (Draft)
     PRC->>APW: StartAsync(PurchaseOrder, amount)
     APW-->>PRC: amount ≥ 20K → RequiredRole = GeneralManager
@@ -182,6 +188,7 @@ sequenceDiagram
     OBX->>OPS: PurchaseOrderApproved (carrier known)
 
     OA->>OPS: POST /shipments/{id}/assign {carrierVendorId, driverId, plate}
+    OPS->>PRC: ICarrierPurchaseVerifier: approved PO for this carrier?
     OPS->>OPS: check approved carrier + driver belongs to carrier
     OPS->>OPS: ShipmentAssignment(active), status → Scheduled
 ```
@@ -195,28 +202,31 @@ sequenceDiagram
     actor DRV as Driver / Ops Agent
     participant OPS as Operations module
     participant OBX as OutboxProcessor
-    participant WH as Warehouse module (planned)
-    participant NTF as Notifications (planned)
+    participant WH as Warehouse module
+    participant NTF as Notifications
     participant EML as IEmailSender (mock)
     participant SAL as Sales module
-    participant FIN as Finance module (planned)
-    participant BI as BI views (planned)
+    participant FIN as Finance module
+    participant BI as BI dashboards
 
-    WC->>OPS: POST /shipments/{id}/dispatch {warehouseId}
-    OPS->>OPS: needs active assignment → Dispatched + tracking row
-    OBX->>WH: ShipmentDispatched → InventoryMovement(Dispatch)
+    WC->>WH: POST /warehouses/{id}/dispatches {shipmentId, lines}
+    WH->>WH: InventoryMovement(Dispatch) per line, stock never below zero
+    WH->>OPS: same transaction: Shipment → Dispatched (needs active assignment) + tracking row
+    OBX->>NTF: ShipmentStatusChanged(Dispatched)
+    NTF->>EML: e-mail customer
     DRV->>OPS: POST /shipments/{id}/status {InTransit, location}
     OBX->>NTF: ShipmentStatusChanged
     NTF->>EML: e-mail customer primary contact
     DRV->>OPS: POST /shipments/{id}/status {OutForDelivery}
     DRV->>OPS: POST /shipments/{id}/deliver {receivedBy, POD ref}
     OPS->>OPS: Delivered, DeliveredAtUtc, WasLate computed
-    OBX->>SAL: ShipmentDelivered → SalesOrder Completed (handler planned)
+    OBX->>SAL: ShipmentDelivered → SalesOrder Completed
     OBX->>NTF: ShipmentDelivered → delivery confirmation e-mail
     OBX->>FIN: ShipmentDelivered → CustomerInvoice (from order totals, once per shipment)
-    FIN->>FIN: link vendor cost (PO / vendor invoice) to shipment
-    BI->>FIN: aggregated query: revenue − cost per shipment
-    BI-->>BI: executive dashboard shows profit
+    OBX->>NTF: CustomerInvoiceIssued → invoice e-mail
+    FIN->>FIN: vendor invoice (approved by FinanceOfficer) confirms the carrier cost
+    BI->>FIN: aggregate SQL: revenue − (carrier cost + accrued + expenses)
+    BI-->>BI: executive dashboard shows profit, drill-down to the shipment
 ```
 
 ### 5.4 Rejection path: quotation rejected and revised (Implemented)
@@ -241,7 +251,7 @@ sequenceDiagram
     SA->>SAL: change lines, submit again → new ApprovalRequest
 ```
 
-### 5.5 Exception path: vendor delivery delayed (Implemented, notifications planned)
+### 5.5 Exception path: vendor delivery delayed (Implemented)
 
 ```mermaid
 sequenceDiagram
@@ -249,16 +259,16 @@ sequenceDiagram
     actor OA as Operations Agent
     participant OPS as Operations module
     participant OBX as OutboxProcessor
-    participant NTF as Notifications (planned)
-    participant BI as Dashboards (planned)
+    participant NTF as Notifications
+    participant BI as Dashboards
     actor GM as Management
 
     OA->>OPS: POST /shipments/{id}/delay {reason, newPlannedDeliveryDate}
     OPS->>OPS: status → Delayed, DelayReason, tracking row
     OPS->>OPS: raise ShipmentDelayed(carrierVendorId, reason)
-    OBX->>NTF: notify customer + operations manager
-    BI->>OPS: query Shipments where Status = Delayed or delivered late
-    GM->>BI: "Delayed shipments by carrier" → drill down to shipment SH-…
+    OBX->>NTF: ShipmentDelayed → e-mail the customer
+    BI->>OPS: ShipmentMetrics.DelayedOn(today): Delayed, or open after planned delivery
+    GM->>BI: operations dashboard "Delayed by carrier" → GET /dashboards/shipments?metric=Delayed&vendorId=… → SH-…
     OA->>OPS: POST /status {InTransit} (Delayed → InTransit allowed)
 ```
 
@@ -276,7 +286,8 @@ Only through **events and IDs**, never by writing each other's tables. Operation
 2. **Copy-once at document conversion** – a sales order copies quotation totals at conversion; they cannot be changed afterwards, so Sales and Finance always see the same amount.
 3. **Database constraints** – unique indexes, check constraints, foreign keys.
 4. **One transaction for change + event** (outbox) – an event is never published for a change that was rolled back, and a change is never saved without its event.
-5. **Dashboards read the transactional data** through views, never a hand-maintained copy.
+5. **Dashboards read the transactional data** with aggregate queries through one shared filter scope, never a hand-maintained copy; KPI definitions live in the domain (`ShipmentMetrics`, invoice status sets, `ShipmentProfitability`).
+6. **Stock is changed only through movements**, with a row version on each stock line: two concurrent dispatches of the same goods cannot both succeed (`409`).
 
 ### 6.3 What happens if a downstream module or provider fails?
 
@@ -284,4 +295,4 @@ Only through **events and IDs**, never by writing each other's tables. Operation
 - `OutboxProcessor` records the error and **retries up to 5 times**; each message is handled in its own scope, so a failing handler leaves no half-saved data.
 - Handlers are idempotent (they check the current status first), so a retry never creates a second sales order or invoice. The unique index on `SalesOrders.QuotationId` is a second safety net.
 - Messages that still fail stay in the table with `Error` filled in, visible for support to fix and replay.
-- External providers (e-mail, carrier API) sit behind interfaces; the planned adapters add timeouts and retry with back-off, and a failure is logged without rolling back the business transaction.
+- External providers sit behind interfaces. E-mails are first stored as `Notification` rows and sent by a background worker with up to 5 attempts, so an e-mail outage never rolls back a business transaction; failed messages keep `LastError`. A carrier API failure only affects `request-quotes`; quotations can still be entered manually.

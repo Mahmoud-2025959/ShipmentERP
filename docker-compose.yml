@@ -1,0 +1,41 @@
+# Full demo stack: SQL Server + API (migrations and demo seed on start) + Angular frontend behind nginx.
+#   docker compose up --build        → http://localhost:8081 (frontend), http://localhost:8080/swagger (API)
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${SA_PASSWORD:-ShipmentErp!2026}"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqldata:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  api:
+    build: .
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      # Development = Swagger + automatic migrations + demo seed. Use Production with a migration step for real deployments.
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: "Server=sqlserver,1433;Database=ShipmentERP;User Id=sa;Password=${SA_PASSWORD:-ShipmentErp!2026};TrustServerCertificate=True;MultipleActiveResultSets=true"
+      Jwt__SigningKey: "${JWT_SIGNING_KEY:-docker-demo-signing-key-change-me-0123456789}"
+      Cors__Origins__0: "http://localhost:8081"
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - api
+    ports:
+      - "8081:80"
+
+volumes:
+  sqldata:

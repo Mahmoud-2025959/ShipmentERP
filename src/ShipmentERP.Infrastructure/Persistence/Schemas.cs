@@ -15,6 +15,7 @@ internal static class Schemas
     public const string Procurement = "proc";
     public const string Finance = "fin";
     public const string Notifications = "ntf";
+    public const string Warehouse = "wh";
     public const string Audit = "audit";
     public const string Outbox = "outbox";
     public const string Identity = "identity";

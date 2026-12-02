@@ -45,6 +45,14 @@ public sealed class Driver : AuditableEntity
             throw new BusinessRuleException(DriverErrors.LicenseExpired);
     }
 
+    public void RenewLicense(string licenseNumber, DateOnly licenseExpiry, DateOnly today)
+    {
+        if (licenseExpiry <= today)
+            throw new BusinessRuleException(DriverErrors.ExpiryNotInFuture);
+        LicenseNumber = Guard.NotEmpty(licenseNumber, DriverFields.LicenseNumber);
+        LicenseExpiry = licenseExpiry;
+    }
+
     public void MarkBusy() => IsAvailable = false;
 
     public void MarkAvailable() => IsAvailable = true;

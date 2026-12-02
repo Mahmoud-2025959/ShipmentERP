@@ -1,9 +1,9 @@
 # Database Design and ERD
 
 > Part 7 of Task 9 – entity relationship design for ShipmentERP.
-> Date: 1 December 2026. Source of truth for implemented tables: migration `20261130213630_InitialCreate`.
+> Date: 2 December 2026. Source of truth: the EF Core migrations in `ShipmentERP.Infrastructure/Persistence/Migrations` (`InitialCreate`, `AddProcurement`, `AddFinanceAndNotifications` and the migration for warehouse, BI, HR and agreements).
 
-Tables marked **Implemented** exist in the current migration. Tables marked **Planned** are designed here and will be added with their module.
+All tables in this document are **Implemented**.
 
 ### Coverage of the Part 7 requirements
 
@@ -11,7 +11,7 @@ Tables marked **Implemented** exist in the current migration. Tables marked **Pl
 |---|---|
 | ERD covering the main entities | [2](#2-erd) |
 | Minimum entity list (29 entities) – mapping and business purpose | [3](#3-entity-catalogue) |
-| Primary and foreign keys | [4](#4-table-definitions-implemented), [5](#5-planned-tables) |
+| Primary and foreign keys | [4](#4-table-definitions-implemented), [5](#5-table-definitions-procurement-finance-warehouse-hr-and-agreements) |
 | Important indexes | [6](#6-important-indexes) |
 | Status and life-cycle definitions | [7](#7-status-and-life-cycle-definitions) |
 | Data integrity constraints | [8](#8-data-integrity-constraints) |
@@ -24,7 +24,7 @@ Tables marked **Implemented** exist in the current migration. Tables marked **Pl
 
 | Convention | Rule |
 |---|---|
-| Schemas | one per module: `org`, `crm`, `sales`, `ops`, `vendor`, `approval`, `audit`, `outbox`, `identity`, `numbering` (planned: `wh`, `proc`, `fin`, `ntf`, `bi`) |
+| Schemas | one per module: `org`, `crm`, `sales`, `ops`, `vendor`, `approval`, `proc`, `fin`, `wh`, `ntf`, `audit`, `outbox`, `identity`, `numbering` (BI reads these schemas directly; it owns no tables) |
 | Primary keys | `Id uniqueidentifier`, generated in the domain. Exceptions: `AuditLogs.Id bigint identity`, Identity claim tables `int` |
 | Foreign keys | `<Entity>Id`, `ON DELETE NO ACTION` (Restrict) across modules; child collections (lines, contacts, tracking) cascade from their parent |
 | Money | `decimal(18,2)` with a `Currency nchar(3)` column on priced documents; rates `decimal(5,4)`; weights/volumes/quantities `decimal(12,3)` |
@@ -54,8 +54,11 @@ erDiagram
     User }o--o{ Role : UserRoles
     Role ||--o{ RoleClaim : "permissions"
     Customer ||--o{ CustomerContact : has
-    Vendor ||--o{ VendorContract : "planned"
-    VendorContract ||--o{ VendorServiceRate : "planned"
+    Vendor ||--o{ VendorContract : "signs"
+    VendorContract ||--o{ VendorServiceRate : "route rates"
+    Customer ||--o{ CustomerContract : "signs"
+    Customer ||--o{ CustomerInteraction : "communication"
+    Employee ||--o{ AttendanceRecord : "attendance"
     Department |o--o{ ApprovalPolicy : "approver dept"
 
     Company {
@@ -115,8 +118,8 @@ erDiagram
     Driver ||--o{ ShipmentAssignment : assigned
     Vendor |o--o{ ShipmentAssignment : "carrier"
     Warehouse |o--o{ Shipment : "dispatched from"
-    Shipment ||--o| CustomerInvoice : "invoiced (planned)"
-    CustomerInvoice ||--o{ Payment : "paid by (planned)"
+    Shipment ||--o| CustomerInvoice : "invoiced"
+    CustomerInvoice ||--o{ Payment : "paid by"
 
     ShipmentRequest {
       uuid Id PK
@@ -166,7 +169,7 @@ erDiagram
       bool IsActive }
 ```
 
-### 2.3 Procure-to-pay, warehouse, finance (Planned) and cross-cutting tables
+### 2.3 Procure-to-pay, warehouse, finance and cross-cutting tables
 
 ```mermaid
 erDiagram
@@ -182,10 +185,14 @@ erDiagram
     Warehouse ||--o{ InventoryItem : stores
     Customer ||--o{ InventoryItem : owns
     InventoryItem ||--o{ InventoryMovement : moves
-    Shipment |o--o{ InventoryMovement : "dispatch/receipt"
+    Shipment |o--o{ InventoryMovement : "dispatch"
+    Warehouse |o--o{ Shipment : "origin"
+    Vendor |o--o{ Warehouse : "rented from"
+    Vendor ||--o{ VendorEvaluation : "evaluated"
+    PurchaseOrder |o--o| VendorEvaluation : "job evaluated"
     ApprovalPolicy |o--o{ ApprovalRequest : "chosen by"
     ApprovalRequest ||--|{ ApprovalHistory : "history"
-    User ||--o{ Notification : receives
+    Customer |o--o{ Notification : receives
     AuditLog }o--|| User : "actor (by id)"
 
     PurchaseOrder {
@@ -242,25 +249,25 @@ erDiagram
 | Customer | `crm.Customers` | CRM | customer master data, credit limit, payment terms | **Implemented** |
 | CustomerContact | `crm.CustomerContacts` | CRM | people at the customer; one primary | **Implemented** |
 | Vendor | `vendor.Vendors` | Vendors | carriers, warehouse providers, suppliers | **Implemented** |
-| VendorContract | `vendor.VendorContracts` | Vendors | agreed terms and validity | Planned |
-| Warehouse | `wh.Warehouses` | Warehouse | storage locations, capacity | Planned (FK column exists on Shipment) |
-| InventoryItem | `wh.InventoryItems` | Warehouse | goods stored per customer and warehouse | Planned |
-| InventoryMovement | `wh.InventoryMovements` | Warehouse | immutable receipt/dispatch/transfer/damage records | Planned |
+| VendorContract | `vendor.VendorContracts` (+ `VendorServiceRates`) | Vendors | validity, payment terms, agreed route rates (used to price carrier quotations) | **Implemented** |
+| Warehouse | `wh.Warehouses` | Warehouse | storage locations, capacity; FK from `ops.Shipments.OriginWarehouseId` | **Implemented** |
+| InventoryItem | `wh.InventoryItems` | Warehouse | goods stored per customer, SKU and warehouse; quantity changes only through movements | **Implemented** |
+| InventoryMovement | `wh.InventoryMovements` | Warehouse | immutable receipt / dispatch / damaged / missing records | **Implemented** |
 | Quotation | `sales.Quotations` (+ `QuotationLines`) | Sales | priced offer, approval subject | **Implemented** |
 | SalesOrder | `sales.SalesOrders` | Sales | confirmed customer order | **Implemented** |
 | Shipment | `ops.Shipments` | Operations | physical movement of goods | **Implemented** |
 | ShipmentTracking | `ops.ShipmentTracking` | Operations | status history (traceability) | **Implemented** |
 | ShipmentAssignment | `ops.ShipmentAssignments` | Operations | driver/carrier/vehicle per shipment, with history | **Implemented** |
 | Driver | `org.Drivers` | HR / Vendors | internal (employee) or external (carrier) driver | **Implemented** |
-| PurchaseRequest | `proc.PurchaseRequests` | Procurement | need for external transport | Planned (sequence exists) |
-| PurchaseOrder | `proc.PurchaseOrders` | Procurement | commitment to a vendor | Planned (sequence exists) |
-| VendorInvoice | `fin.VendorInvoices` | Finance | vendor bill, matched to PO | Planned (sequence exists) |
-| CustomerInvoice | `fin.CustomerInvoices` | Finance | bill to customer per delivered shipment | Planned (sequence exists) |
-| Payment | `fin.Payments` | Finance | money in (customer) / out (vendor) | Planned (sequence exists) |
-| Expense | `fin.Expenses` | Finance | other costs per shipment or cost centre | Planned |
+| PurchaseRequest | `proc.PurchaseRequests` (+ `VendorQuotations`) | Procurement | need for external transport, carrier quotes | **Implemented** |
+| PurchaseOrder | `proc.PurchaseOrders` | Procurement | commitment to a vendor, approved by policy | **Implemented** |
+| VendorInvoice | `fin.VendorInvoices` | Finance | vendor bill, matched to PO, approved by Finance | **Implemented** |
+| CustomerInvoice | `fin.CustomerInvoices` | Finance | bill to customer per delivered shipment (issued automatically) | **Implemented** |
+| Payment | `fin.Payments` | Finance | money in (customer) / out (vendor) | **Implemented** |
+| Expense | `fin.Expenses` | Finance | other costs per shipment, or overheads | **Implemented** |
 | ApprovalRequest | `approval.ApprovalRequests` | Approvals | one approval case per document | **Implemented** |
 | ApprovalHistory | `approval.ApprovalHistory` | Approvals | submitted/approved/rejected actions | **Implemented** |
-| Notification | `ntf.Notifications` | Notifications | log of e-mails/in-app messages | Planned |
+| Notification | `ntf.Notifications` | Notifications | queued and sent e-mails, with retries | **Implemented** |
 | AuditLog | `audit.AuditLogs` | Administration | automatic change history | **Implemented** |
 
 ### 3.2 Extra tables and why they exist
@@ -274,9 +281,13 @@ erDiagram
 | `outbox.OutboxMessages` | reliable business events between modules |
 | `identity.UserRoles/UserClaims/UserLogins/UserTokens` | standard ASP.NET Core Identity tables |
 | `numbering.*` sequences | concurrency-safe document numbers |
-| `proc.VendorQuotations` (planned) | carrier quotes compared before a PO |
-| `vendor.VendorServiceRates` (planned) | price list per route/vehicle type, used by quotations and PO checks |
-| `wh.DamageReports` (planned) | damaged or missing goods reporting |
+| `proc.VendorQuotations` | carrier quotes compared before a PO |
+| `vendor.VendorServiceRates` | agreed price per route (rate per kg, minimum charge, transit days), used to quote carriers |
+| `proc.VendorEvaluations` | Procurement's vendor evaluation (on time, quality, communication, 1–5); feeds the vendor dashboard |
+| `org.AttendanceRecords` | HR attendance overview (check-in/out, late, absent, leave) |
+| `crm.CustomerContracts` | customer contracts (validity, agreed discount) – Sales & CRM requirement |
+| `crm.CustomerInteractions` | customer communication history (calls, e-mails, meetings) |
+| Damaged/missing goods | recorded as `InventoryMovements` of type Damaged/Missing with a reason (no separate table needed) |
 
 ---
 
@@ -310,23 +321,29 @@ Audit columns (`CreatedAtUtc`, `CreatedBy`, `UpdatedAtUtc`, `UpdatedBy`) are omi
 
 ---
 
-## 5. Planned tables
+## 5. Table definitions (procurement, finance, warehouse, HR and agreements)
 
-| Table | Key columns |
+| Table | Columns (PK **bold**, FK *italic*, `?` = nullable) and keys |
 |---|---|
-| `wh.Warehouses` | **Id**, Code UK, Name, Address{…}, CapacityCbm decimal(12,3), *VendorId?* (rented), IsActive |
-| `wh.InventoryItems` | **Id**, *WarehouseId*, *CustomerId*, Sku, Description, QuantityOnHand decimal(12,3), VolumeCbm · UK(WarehouseId, CustomerId, Sku) |
-| `wh.InventoryMovements` | **Id**, *InventoryItemId*, *ShipmentId?*, Type (Receipt/Dispatch/Transfer/Adjustment/Damage), Quantity, OccurredAtUtc, Reference · append-only |
-| `vendor.VendorContracts` | **Id**, *VendorId*, ValidFrom, ValidTo, PaymentTermsDays, Status · CK(ValidTo > ValidFrom) |
-| `vendor.VendorServiceRates` | **Id**, *VendorContractId*, OriginCity, DestinationCity, VehicleType, PricePerTrip, PricePerKg |
-| `proc.PurchaseRequests` | **Id**, Number UK, *ShipmentId*, Reason, Status, *RequestedByUserId* |
-| `proc.VendorQuotations` | **Id**, *PurchaseRequestId*, *VendorId*, Amount, TransitDays, ValidUntil, IsSelected · filtered UK one selected per request |
-| `proc.PurchaseOrders` | **Id**, Number UK, *VendorId*, *ShipmentId*, *VendorQuotationId?*, Subtotal, TaxAmount, Total, Status |
-| `fin.CustomerInvoices` | **Id**, Number UK, *CustomerId*, *ShipmentId* UK, *SalesOrderId*, IssueDate, DueDate, Subtotal, TaxAmount, Total, AmountPaid, Status · CK(AmountPaid ≤ Total) |
-| `fin.VendorInvoices` | **Id**, Number UK, VendorReference, *VendorId*, *PurchaseOrderId*, Total, DueDate, AmountPaid, Status |
-| `fin.Payments` | **Id**, Number UK, Direction (Incoming/Outgoing), *CustomerInvoiceId?* / *VendorInvoiceId?*, Amount, Method, PaidAtUtc, ExternalReference · CK(exactly one invoice FK) |
-| `fin.Expenses` | **Id**, *ShipmentId?*, Category, Amount, IncurredOn, *VendorId?* |
-| `ntf.Notifications` | **Id**, Channel (Email/InApp), Recipient, *CustomerId?* / *UserId?*, Subject, Body, RelatedEntity, RelatedEntityId, Status, SentAtUtc?, Error? |
+| `proc.PurchaseRequests` | **Id**, Number UK, *ShipmentId*, Reason, Status, CancellationReason? · filtered UK `ShipmentId` WHERE Status IN (Open, Quoted, Ordered) |
+| `proc.VendorQuotations` | **Id**, *PurchaseRequestId* (cascade), *VendorId*, Amount, Currency nchar(3), TransitDays, ValidUntil, Notes?, IsSelected · UK (PurchaseRequestId, VendorId); filtered UK one selected per request; CK Amount > 0, TransitDays > 0 |
+| `proc.PurchaseOrders` | **Id**, Number UK, *PurchaseRequestId*, *VendorQuotationId*, *ShipmentId*, *VendorId*, Amount, Currency, Status, RejectionReason?, CancellationReason? · filtered UK one active PO per request; CK Amount > 0 |
+| `proc.VendorEvaluations` | **Id**, *VendorId*, *PurchaseOrderId?*, EvaluatedOn date, OnTimeScore, QualityScore, CommunicationScore, Comment? · CK scores BETWEEN 1 AND 5; filtered UK PurchaseOrderId WHERE NOT NULL |
+| `fin.CustomerInvoices` | **Id**, Number UK, *CustomerId*, *ShipmentId*, *SalesOrderId*, Currency, Subtotal, TaxAmount, Total, AmountPaid, InvoiceDate, DueDate, Status, CancellationReason? · filtered UK ShipmentId for active statuses; CK AmountPaid ≤ Total, DueDate ≥ InvoiceDate, Total = Subtotal + TaxAmount |
+| `fin.VendorInvoices` | **Id**, Number UK, VendorReference, *VendorId*, *PurchaseOrderId*, *ShipmentId*, Currency, Total, AmountPaid, InvoiceDate, DueDate, Status, RejectionReason? · filtered UK one active invoice per PO; CK AmountPaid ≤ Total |
+| `fin.Payments` | **Id**, Number UK, Direction, *CustomerInvoiceId?*, *VendorInvoiceId?*, Amount, Currency, Method, PaidOn, Reference? · CK Amount > 0; CK exactly one invoice FK |
+| `fin.Expenses` | **Id**, *ShipmentId?*, *VendorId?*, Category, Description, Amount, Currency, IncurredOn · CK Amount > 0 |
+| `ntf.Notifications` | **Id**, Channel, Topic, SourceEventId, RelatedEntityId, *CustomerId?*, Recipient, Subject, Body nvarchar(4000), Status, Attempts, SentAtUtc?, LastError? · UK (SourceEventId, Recipient) – idempotent handlers |
+| `wh.Warehouses` | **Id**, Code UK, Name, Line1, City, Country, PostalCode?, CapacityCbm decimal(12,3), *ProviderVendorId?*, IsActive · CK CapacityCbm > 0 |
+| `wh.InventoryItems` | **Id**, *WarehouseId*, *CustomerId*, Sku nvarchar(50), Description, QuantityOnHand decimal(12,3), VolumePerUnitCbm, RowVersion · UK (WarehouseId, CustomerId, Sku); CK QuantityOnHand ≥ 0 |
+| `wh.InventoryMovements` | **Id**, *InventoryItemId* (cascade), Type (Receipt/Dispatch/Damaged/Missing), QuantityChange (signed), *ShipmentId?*, Reference?, Reason?, OccurredAtUtc · append-only; CK QuantityChange ≠ 0 |
+| `org.AttendanceRecords` | **Id**, *EmployeeId*, WorkDate date, Status (Present/Late/Absent/OnLeave), CheckInUtc?, CheckOutUtc?, Note? · UK (EmployeeId, WorkDate); CK CheckOutUtc ≥ CheckInUtc |
+| `vendor.VendorContracts` | **Id**, Number UK, *VendorId*, StartDate, EndDate, PaymentTermsDays, Currency, Status, TerminationReason? · CK EndDate ≥ StartDate |
+| `vendor.VendorServiceRates` | **Id**, *VendorContractId* (cascade), OriginCity, DestinationCity, RatePerKg decimal(5,4)…, MinimumCharge, TransitDays · UK (VendorContractId, OriginCity, DestinationCity); CK RatePerKg > 0, TransitDays > 0 |
+| `crm.CustomerContracts` | **Id**, Number UK, *CustomerId*, StartDate, EndDate, DiscountRate decimal(5,4), Terms?, Status, TerminationReason? · CK EndDate ≥ StartDate; CK DiscountRate BETWEEN 0 AND 0.5 |
+| `crm.CustomerInteractions` | **Id**, *CustomerId*, *ContactId?*, Channel, Direction, Subject, Notes?, OccurredAtUtc |
+
+`ops.Shipments.OriginWarehouseId` is now a foreign key to `wh.Warehouses` (Restrict).
 
 ---
 
@@ -356,7 +373,7 @@ Audit columns (`CreatedAtUtc`, `CreatedBy`, `UpdatedAtUtc`, `UpdatedBy`) are omi
 | `(ApprovalRequestId, OccurredAtUtc)` | ApprovalHistory | history timeline |
 | `(EntityName, EntityId)`, `TimestampUtc`, `UserId` | AuditLogs | record history, time and user searches |
 | `(ProcessedOnUtc, OccurredOnUtc)` | OutboxMessages | poller query |
-| Planned: UX `ShipmentId` on CustomerInvoices; `(Status, DueDate)` on invoices; `(WarehouseId, CustomerId, Sku)` | Finance, Warehouse | one invoice per shipment, AR/AP ageing, stock lookup |
+| filtered UX `ShipmentId` (active) on CustomerInvoices; filtered UX `PurchaseOrderId` (active) on VendorInvoices; filtered UX one active PO per purchase request | Finance, Procurement | a document is never counted twice |
 
 ---
 
@@ -397,6 +414,11 @@ Allowed transitions (state diagrams) are in `Shipment_Company_Business_Analysis.
 | `CK_ApprovalPolicies_Range` | ApprovalPolicies | `MaxAmount IS NULL OR MaxAmount > MinAmount` |
 | Unique / filtered unique indexes | see section 6 | one order per quotation, one pending approval per document, one active assignment, one primary contact |
 | Foreign keys (Restrict) | all cross-module links | no orphan documents; master data cannot be deleted while referenced |
+| `(WarehouseId, CustomerId, Sku)` UX; `(InventoryItemId, OccurredAtUtc)`; `(Type, OccurredAtUtc)` | InventoryItems / InventoryMovements | stock lookup, stock history, damage reports |
+| `(VendorId, Status, StartDate, EndDate)` | VendorContracts | effective contract lookup when quoting |
+| `(VendorId, EvaluatedOn)` | VendorEvaluations | vendor dashboard quality score |
+| `(EmployeeId, WorkDate)` UX; `(WorkDate, Status)` | AttendanceRecords | one record per day, attendance overview |
+| `(CustomerId, OccurredAtUtc)` | CustomerInteractions | communication history |
 | Domain rules (application level) | aggregates | state machine, no self-approval, approved carrier only, etc. (`Shipment_Company_Business_Analysis.md` §6) |
 
 Rules are enforced twice where it matters: in the domain (clear error message, 422) and in the database (last line of defence against concurrency or direct SQL).
@@ -420,4 +442,10 @@ Seeded by `DbInitializer` on the first start in Development, through the domain 
 | Approval policies (5) | Quotation < 50K → SalesManager (SALES); Quotation ≥ 50K → GeneralManager; PO < 20K → OperationsManager (OPS); PO ≥ 20K → GeneralManager; Vendor invoices → FinanceOfficer (FIN) |
 | Roles & permissions | 10 roles with permission claims from `Permissions.ByRole`, re-synced on every start |
 
-Transactional demo data (requests, quotations, shipments) is created by running the end-to-end scenario through the API (Postman collection `docs/ShipmentERP.postman_collection.json`, see `API_Documentation.md`), so the audit log and outbox show a real history. A seeded "historical" data set for dashboards (about 50 delivered shipments over 6 months) is planned together with the BI module.
+| Warehouses (3) + opening stock | WH-ALX Alexandria Port, WH-CAI Cairo Ring Road Hub, WH-ISM Ismailia Free Zone (rented from V-WH-01); 5 stock lines for the four customers |
+| History for BI (≈ 60 shipments) | six months of shipments created through the domain (request → quotation → order → shipment → PO → dispatch → delivery → invoices → payments): own fleet and carriers, on time / late / delayed / cancelled / future, paid / partly paid / open invoices, vendor invoices and payments, own-fleet fuel and tolls, monthly warehouse rent, vendor evaluations |
+| Contracts | VC-FASTLANE-01 and VC-SINAI-01 with route rates; CC-DELTA-01 (5 % discount), CC-REDSEA-01 (3 %) |
+| Attendance | last two weeks (Sunday–Thursday) for active employees, with some late arrivals and absences |
+| Customer interactions | a quarterly review meeting and a delay enquiry for Delta Electronics |
+
+Each seeding step runs once and is idempotent (it checks for its own data), so a database created before a module existed receives that module's demo data on the next start. History records are created with their domain events cleared, so they do not send e-mails or create invoices twice. New transactions are created by running the end-to-end scenario through the API (Postman collection `docs/ShipmentERP.postman_collection.json`).

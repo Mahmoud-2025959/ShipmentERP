@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using ShipmentERP.API.Events;
 using ShipmentERP.Application.Common.Models;
 using ShipmentERP.Application.Common.Security;
 using ShipmentERP.Application.Shipments;
@@ -7,7 +8,7 @@ using ShipmentERP.Domain.Enums;
 
 namespace ShipmentERP.API.Controllers;
 
-public sealed class ShipmentsController : ApiControllerBase
+public sealed partial class ShipmentsController : ApiControllerBase
 {
     [HttpGet]
     [Authorize(Policy = Permissions.ShipmentsRead)]
@@ -43,7 +44,7 @@ public sealed class ShipmentsController : ApiControllerBase
 
     [HttpPost(ApiRoutes.Status)]
     [Authorize(Policy = Permissions.ShipmentsWrite)]
-    public Task UpdateStatus(Guid id, StatusRequest body, CancellationToken ct) =>
+    public Task UpdateStatus(Guid id,StatusRequest body, CancellationToken ct) =>
         Sender.Send(new UpdateShipmentStatusCommand(id, body.Status, body.Location, body.Note), ct);
 
     [HttpPost(ApiRoutes.Delay)]
@@ -60,10 +61,4 @@ public sealed class ShipmentsController : ApiControllerBase
     [Authorize(Policy = Permissions.ShipmentsWrite)]
     public Task Cancel(Guid id, ReasonRequest body, CancellationToken ct) =>
         Sender.Send(new CancelShipmentCommand(id, body.Reason), ct);
-
-    public sealed record AssignRequest(Guid? CarrierVendorId, Guid DriverId, string? VehiclePlate);
-    public sealed record DispatchRequest(Guid WarehouseId, string? Location);
-    public sealed record StatusRequest(ShipmentStatus Status, string? Location, string? Note);
-    public sealed record DelayRequest(string Reason, string? Location, DateOnly? NewPlannedDeliveryDate);
-    public sealed record DeliveryRequest(string ReceivedByName, string? ProofOfDeliveryReference, string? Location);
 }

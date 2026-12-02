@@ -9,6 +9,8 @@ using ShipmentERP.Application.Vendors;
 using ShipmentERP.Application.Procurement;
 using ShipmentERP.Application.Finance;
 using ShipmentERP.Application.Notifications;
+using ShipmentERP.Application.Warehousing;
+using ShipmentERP.Application.Reporting;
 
 namespace ShipmentERP.Application;
 
@@ -45,6 +47,22 @@ public static class DependencyInjection
         services.AddScoped<INotificationRecipients, NotificationRecipients>();
         services.AddScoped<INotificationQueue, NotificationQueue>();
         services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
+
+        // Warehouse & Inventory
+        services.AddScoped<IInventoryItemRepository, InventoryItemRepository>();
+        services.AddScoped<IWarehouseCapacity, WarehouseCapacity>();
+        services.AddScoped<IWarehouseDirectory, WarehouseDirectory>();
+
+        // BI & reporting: one builder per dashboard (new dashboard = new builder, export unchanged)
+        services.AddScoped<IFinancialSummaryReader, FinancialSummaryReader>();
+        services.AddScoped<IReportFilterDescriber, ReportFilterDescriber>();
+        services.AddScoped<IDashboardReportBuilder, ExecutiveReportBuilder>();
+        services.AddScoped<IDashboardReportBuilder, OperationsReportBuilder>();
+        services.AddScoped<IDashboardReportBuilder, FinanceReportBuilder>();
+        services.AddScoped<IDashboardReportBuilder, VendorReportBuilder>();
+
+        // Vendor contracts price carrier quotations (port owned by Procurement)
+        services.AddScoped<ICarrierContractRates, CarrierContractRates>();
 
         // Cross-module port: Operations asks Procurement whether a carrier is ordered for a shipment.
         services.AddScoped<ICarrierPurchaseVerifier, CarrierPurchaseVerifier>();

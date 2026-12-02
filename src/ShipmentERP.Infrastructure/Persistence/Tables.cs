@@ -37,6 +37,14 @@ internal static class Tables
     public const string PurchaseRequests = nameof(PurchaseRequests);
     public const string VendorQuotations = nameof(VendorQuotations);
     public const string PurchaseOrders = nameof(PurchaseOrders);
+    public const string VendorEvaluations = nameof(VendorEvaluations);
+
+    // HR, vendor and customer agreements
+    public const string AttendanceRecords = nameof(AttendanceRecords);
+    public const string VendorContracts = nameof(VendorContracts);
+    public const string VendorServiceRates = nameof(VendorServiceRates);
+    public const string CustomerContracts = nameof(CustomerContracts);
+    public const string CustomerInteractions = nameof(CustomerInteractions);
 
     // fin
     public const string CustomerInvoices = nameof(CustomerInvoices);
@@ -46,6 +54,11 @@ internal static class Tables
 
     // ntf
     public const string Notifications = nameof(Notifications);
+
+    // wh
+    public const string Warehouses = nameof(Warehouses);
+    public const string InventoryItems = nameof(InventoryItems);
+    public const string InventoryMovements = nameof(InventoryMovements);
 
     // identity
     public const string Users = nameof(Users);

@@ -1,7 +1,7 @@
 # API Documentation
 
 > ShipmentERP REST API, version v1. Date: 1 December 2026.
-> This document lists the endpoints that **exist in the current code** (55 endpoints + health check). Planned module endpoints are listed at the end. The live, always-current contract is the Swagger UI at `/swagger` (Development).
+> This document lists the endpoints that **exist in the current code** (about 120 endpoints + health check) for every department: Sales & CRM, Operations, Warehouse, Procurement, Finance, HR, Vendors, Approvals, Notifications, BI and Administration. The live, always-current contract is the Swagger UI at `/swagger` (Development).
 
 ### Contents
 
@@ -11,7 +11,7 @@
 4. [Endpoints by module](#4-endpoints-by-module)
 5. [End-to-end walkthrough (request → delivery)](#5-end-to-end-walkthrough)
 6. [API testing collection](#6-api-testing-collection)
-7. [Planned endpoints](#7-planned-endpoints)
+7. [Simulated integrations](#7-simulated-integrations)
 
 ---
 
@@ -209,7 +209,7 @@ Server-side checks on approve/reject: user has the `RequiredRole`, belongs to `A
 | POST | `/api/shipments/{id}/deliver` | `shipments.write` | **step 13** – `{ receivedByName, proofOfDeliveryReference?, location? }` → Delivered |
 | POST | `/api/shipments/{id}/cancel` | `shipments.write` | `{ reason }` (not after dispatch) |
 
-Note: the Warehouse module is planned, so `warehouseId` is currently stored without a foreign key; any GUID is accepted in the prototype.
+`warehouseId` is a foreign key to `wh.Warehouses`; an unknown or inactive warehouse returns `422 Warehouse.Unavailable`. This endpoint is for dispatch **without stored goods** (cross-dock). Stored goods are dispatched through `POST /api/warehouses/{id}/dispatches` (§4.11), which records the stock movements and dispatches the shipment in one transaction.
 
 ### 4.7 Procurement
 
@@ -237,6 +237,110 @@ Approving/rejecting a PO uses the normal approval endpoints (`/api/approvals/{id
 | POST | `/api/vendors` | `vendors.write` | register `{ code, name, type, email, phone?, taxNumber?, address }` → PendingApproval |
 | POST | `/api/vendors/{id}/approve` | `vendors.approve` | → Approved |
 | POST | `/api/vendors/{id}/block` | `vendors.approve` | `{ reason }` → Blocked |
+| GET | `/api/vendors/{id}/performance` | `vendors.read` | shipments, deliveries, late deliveries, on-time rate, current delays, confirmed and accrued cost, quality score. Query: `from`, `to`. Same figures as the vendor dashboard |
+| GET | `/api/vendor-contracts` | `vendors.read` | contracts with their route rates. Query: `vendorId`, `status`; `isEffective` is computed for today |
+| GET | `/api/vendor-contracts/{id}` | `vendors.read` | one contract |
+| POST | `/api/vendor-contracts` | `vendors.write` | `{ vendorId, number, startDate, endDate, paymentTermsDays, currency, rates: [{ originCity, destinationCity, ratePerKg, minimumCharge, transitDays }] }` |
+| POST | `/api/vendor-contracts/{id}/rates` | `vendors.write` | add one route rate (one rate per route per contract) |
+| POST | `/api/vendor-contracts/{id}/terminate` | `vendors.write` | `{ reason }` |
+| GET | `/api/vendor-evaluations` | `vendors.read` | paged. Query: `vendorId`, `from`, `to`; `overallScore` = average of the three scores |
+| POST | `/api/vendor-evaluations` | `procurement.write` | `{ vendorId, purchaseOrderId?, onTimeScore, qualityScore, communicationScore, comment? }` (scores 1–5; a PO is evaluated once and must be Approved) |
+
+`POST /api/purchase-requests/{id}/request-quotes` (`procurement.write`) collects carrier prices automatically: carriers with an **effective contract covering the route** quote their agreed price (`max(ratePerKg × weight, minimumCharge)`, note "Agreed rate from vendor contract …"); the other approved carriers are asked through the carrier rate API (mock adapter). Response `{ quotationsAdded }`.
+
+### 4.9 Finance
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| GET | `/api/customer-invoices` | `finance.read` | paged. Query: `customerId`, `shipmentId`, `status`, `overdueOnly`. **Step 14**: issued automatically when a shipment is delivered (one active invoice per shipment) |
+| GET | `/api/customer-invoices/{id}` | `finance.read` | one invoice (`outstanding`, `isOverdue`) |
+| POST | `/api/customer-invoices/{id}/payments` | `finance.write` | `{ amount, currency, method, paidOn, reference? }` → Issued → PartiallyPaid → Paid |
+| POST | `/api/customer-invoices/{id}/cancel` | `finance.write` | `{ reason }` (not after a payment) |
+| GET | `/api/vendor-invoices` | `finance.read` | paged. Query: `vendorId`, `status` |
+| GET | `/api/vendor-invoices/{id}` | `finance.read` | one vendor invoice |
+| POST | `/api/vendor-invoices` | `procurement.write` | **step 15** – Procurement records the carrier bill against an **approved** PO (amount ≤ PO); starts the `VendorInvoice` approval (FinanceOfficer). Returns `{ id, number, status, approvalRequestId, requiredRole, autoApproved }` |
+| POST | `/api/vendor-invoices/{id}/payments` | `finance.write` | pay an approved vendor invoice |
+| GET | `/api/payments` | `finance.read` | paged. Query: `direction` (Incoming/Outgoing), `from`, `to` |
+| GET | `/api/expenses` | `finance.read` | paged. Query: `shipmentId`, `category` |
+| POST | `/api/expenses` | `finance.write` | `{ shipmentId?, vendorId?, category, description, amount, currency, incurredOn }` |
+| GET | `/api/shipments/{id}/profitability` | `finance.read` | **step 16 / ERP-10** – revenue (invoice subtotal, or order value before invoicing), carrier cost (confirmed vendor invoices + approved, not yet invoiced POs), expenses, profit, margin, `isEstimate` |
+
+Segregation of duties: Procurement records vendor invoices, Finance approves (policy "Vendor invoices" → FinanceOfficer) and pays them. The self-approval check prevents the recorder from approving their own invoice.
+
+### 4.10 Notifications
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| GET | `/api/notifications` | `audit.read` | paged log of e-mails. Query: `customerId`, `relatedEntityId`, `status`, `topic` |
+
+Notifications are created by event handlers (shipment dispatched/in transit/out for delivery, delivered, delayed; approval requested; invoice issued), stored in `ntf.Notifications` (one per event and recipient, idempotent) and sent by a background worker through `IEmailSender` with up to 5 attempts.
+
+### 4.11 Warehouse & Inventory
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| GET | `/api/warehouses` | `warehouse.read` | capacity, used and free m³, utilisation. Query: `isActive` |
+| POST | `/api/warehouses` | `warehouse.write` | `{ code, name, address, capacityCbm, providerVendorId? }` (rented warehouses reference an approved warehouse-provider vendor) |
+| POST | `/api/warehouses/{id}/activate` · `/deactivate` | `warehouse.write` | an inactive warehouse accepts no goods and no dispatch |
+| GET | `/api/warehouses/{id}/availability` | `warehouse.read` | **step 5** – stock per customer/SKU and free capacity. Query: `customerId`, `inStockOnly` |
+| POST | `/api/warehouses/{id}/receipts` | `warehouse.write` | incoming goods `{ customerId, sku, description, volumePerUnitCbm, quantity, reference? }`; refused beyond capacity |
+| POST | `/api/warehouses/{id}/dispatches` | `warehouse.write` | **step 10 / ERP-05** – `{ shipmentId, lines: [{ inventoryItemId, quantity }], location? }`: one outgoing movement per line (only the shipment customer's goods, stored in this warehouse) and the shipment becomes Dispatched, in one transaction |
+| POST | `/api/inventory-items/{id}/losses` | `warehouse.write` | damaged or missing goods `{ type: "Damaged" \| "Missing", quantity, reason }` |
+| GET | `/api/inventory-movements` | `warehouse.read` | paged history. Query: `warehouseId`, `inventoryItemId`, `shipmentId`, `type`, `fromUtc`, `toUtc` |
+
+Stock can never go negative (domain rule + check constraint) and concurrent changes of the same stock line are rejected with `409 Concurrency conflict` (row version).
+
+### 4.12 BI & dashboards
+
+All dashboards accept the same filter: `from`, `to` (business dates), `departmentId` (approval overview), `customerId`, `vendorId`, `status`, `destination` (city).
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| GET | `/api/dashboards/executive` | `dashboard.executive` | shipment KPIs, profit and loss, receivables, payables, approval overview, department KPIs |
+| GET | `/api/dashboards/operations` | `reports.read` | shipments by status, delivery performance, delays by carrier, volume by destination, warehouse utilisation |
+| GET | `/api/dashboards/finance` | `finance.read` | P&L, revenue/expenses/profit by month, receivables aging, payables, revenue by customer, expenses by category |
+| GET | `/api/dashboards/vendors` | `reports.read` | per carrier: shipments, on-time rate, delays, costs, quality score |
+| GET | `/api/dashboards/shipments` | `reports.read` | **drill-down**: the shipments behind a figure. Query: the filter + `metric` (All, InProgress, Delivered, Delayed, Cancelled), `page`, `pageSize`; rows include revenue and carrier cost |
+| GET | `/api/dashboards/{executive\|operations\|finance\|vendors}/export` | as the dashboard | `?format=Excel\|Pdf` + filter → file download with the same figures |
+
+### 4.13 HR
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| GET | `/api/departments` · `/api/employees` · `/api/drivers` | as in §4.2 | lists |
+| POST | `/api/departments` | `hr.write` | `{ code, name }` |
+| PUT | `/api/departments/{id}` | `hr.write` | `{ name, isActive }` |
+| GET / POST | `/api/job-positions` | `hr.read` / `hr.write` | list (query `departmentId`) / create `{ departmentId, title }` |
+| GET | `/api/employees/{id}` | `hr.read` | details, driver record, recent shipment assignments |
+| POST | `/api/employees` | `hr.write` | hire `{ employeeNumber, firstName, lastName, email, phone?, departmentId, jobPositionId, hireDate, driverLicense? }` (a driver licence creates the internal driver record too) |
+| POST | `/api/employees/{id}/transfer` | `hr.write` | `{ departmentId, jobPositionId }` (position must belong to the department) |
+| POST | `/api/employees/{id}/employment-status` | `hr.write` | `{ status: "OnLeave" \| "Active" \| "Terminated" }`; a driver on leave or terminated is made unavailable |
+| POST | `/api/drivers` | `hr.write` | internal `{ employeeId, licenseNumber, licenseExpiry }` or external `{ carrierVendorId, externalName, externalPhone?, … }` |
+| POST | `/api/drivers/{id}/license` | `hr.write` | renew `{ licenseNumber, licenseExpiry }` |
+| POST | `/api/attendance/check-in` · `/check-out` | `hr.write` | `{ employeeId }`; a check-in after shift start + grace (config `WorkSchedule`) is **Late** |
+| POST | `/api/attendance/absences` | `hr.write` | `{ employeeId, workDate, status: "Absent" \| "OnLeave", note? }` |
+| GET | `/api/attendance` | `hr.read` | paged records. Query: `employeeId`, `departmentId`, `from`, `to`, `status` |
+| GET | `/api/attendance/overview` | `hr.read` | per employee: present, late, absent, on leave, worked hours, attendance rate (default last 30 days) |
+
+### 4.14 Customer contracts and communication history
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| GET | `/api/customer-contracts` | `customers.read` | Query: `customerId`, `status`; `isEffective` for today |
+| POST | `/api/customer-contracts` | `customers.write` | `{ customerId, number, startDate, endDate, discountRate (0–0.5), terms? }`; active contracts of a customer must not overlap |
+| POST | `/api/customer-contracts/{id}/terminate` | `customers.write` | `{ reason }` |
+| POST | `/api/customer-interactions` | `customers.write` | log a call/e-mail/meeting `{ customerId, contactId?, channel, direction, subject, notes?, occurredAtUtc? }` |
+| GET | `/api/customers/{id}/communication-history` | `customers.read` | logged interactions + notifications the system sent, newest first. Query: `take` |
+
+### 4.15 Administration – approval policies
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| GET | `/api/approval-policies` | `approvals.read` | Query: `documentType`, `isActive` |
+| POST | `/api/approval-policies` | `approvals.policies.manage` | `{ name, documentType, minAmount, maxAmount?, requiredRole, approverDepartmentId? }` |
+| PUT | `/api/approval-policies/{id}` | `approvals.policies.manage` | `{ name, minAmount, maxAmount?, requiredRole, approverDepartmentId?, isActive }` |
+
+The role must exist, the department must exist and two **active** policies of the same document type may not have overlapping amount ranges (`422 ApprovalPolicy.Overlapping`). Requests already waiting keep their approver; changes apply to new submissions.
 
 ---
 
@@ -254,12 +358,15 @@ Uses the seeded data. Each step names the user to log in as.
 | 6 | omar.saeed | wait ~2 s, `GET /api/sales-orders?customerId=…` | `SO-…` Confirmed, same totals as the quotation |
 | 7 | sara.nabil | `POST /api/shipments { salesOrderId, plannedDeliveryDate }` | `SH-…` Created; order → InFulfillment |
 | 8 | sara.nabil | `GET /api/drivers?availableOnly=true` → `POST /api/shipments/{id}/assign` with an internal driver | Scheduled |
-| 9 | sara.nabil | `POST /api/shipments/{id}/dispatch { warehouseId }` | Dispatched |
+| 9 | youssef.ali | `GET /api/warehouses/{id}/availability?customerId=…` → `POST /api/warehouses/{id}/dispatches { shipmentId, lines }` | outgoing movements recorded, shipment Dispatched |
 | 10 | sara.nabil | `POST /status {InTransit}`, then `{OutForDelivery}` | tracking rows added |
 | 11 | sara.nabil | `POST /api/shipments/{id}/deliver { receivedByName: "Rania Farouk" }` | Delivered, `isLate` computed |
-| 12 | karim.fathy | `GET /api/audit-logs?entityName=Shipment&entityId={id}` | full change history |
+| 12 | ahmed.gamal | wait ~2 s, `GET /api/customer-invoices?shipmentId={id}` | `INV-…` Issued automatically; the customer got invoice and delivery e-mails (`GET /api/notifications?relatedEntityId={id}`) |
+| 13 | ahmed.gamal | `POST /api/customer-invoices/{id}/payments` | PartiallyPaid / Paid |
+| 14 | karim.fathy | `GET /api/shipments/{id}/profitability`, `GET /api/dashboards/executive` | revenue, cost, profit; the dashboard includes the new shipment |
+| 15 | karim.fathy | `GET /api/audit-logs?entityName=Shipment&entityId={id}` | full change history |
 
-External-carrier variant (steps 6–9): after step 7 call `require-external-carrier` (sara.nabil) → a purchase request `PR-…` is opened automatically. As dina.samir: add quotations from FastLane Trucking and Sinai Freight, select one, submit the PO (e.g. 18,000 EGP → OperationsManager). As hany.mostafa approve it. As sara.nabil assign with `carrierVendorId` = the selected carrier and its driver (Hassan Mahmoud for FastLane). Assigning a carrier **without** an approved PO returns `422 Shipment.CarrierNotOrdered`; a quotation from Delta Haulage (still pending approval as a vendor) returns `422 Vendor.NotApproved`.
+External-carrier variant (steps 6–9): after step 7 call `require-external-carrier` (sara.nabil) → a purchase request `PR-…` is opened automatically. As dina.samir: add quotations from FastLane Trucking and Sinai Freight, select one, submit the PO (e.g. 18,000 EGP → OperationsManager). As hany.mostafa approve it. As sara.nabil assign with `carrierVendorId` = the selected carrier and its driver (Hassan Mahmoud for FastLane). After delivery, dina.samir records the carrier's bill (`POST /api/vendor-invoices`), ahmed.gamal approves it in `/api/approvals/pending` and pays it (`POST /api/vendor-invoices/{id}/payments`); the cost moves from "accrued" to "confirmed" in the profitability and dashboards. Assigning a carrier **without** an approved PO returns `422 Shipment.CarrierNotOrdered`; a quotation from Delta Haulage (still pending approval as a vendor) returns `422 Vendor.NotApproved`.
 
 Rejection variant (ERP-12): make a quotation > 50,000 EGP → required role `GeneralManager`; log in as karim.fathy and reject with a comment → quotation `Rejected`; `convert-to-order` returns `422`; `revise` returns it to Draft.
 
@@ -269,7 +376,7 @@ Authorization check (ERP-11): as omar.saeed call `GET /api/audit-logs` → `403`
 
 ## 6. API testing collection
 
-`docs/ShipmentERP.postman_collection.json` contains the walkthrough above as ordered requests:
+`docs/ShipmentERP.postman_collection.json` contains the walkthrough above as ordered requests (61 requests in 10 folders: login, sales, approval, operations, management & security, warehouse, finance, vendors & procurement, BI dashboards, HR/CRM/administration):
 
 - collection variables `baseUrl`, `password` and one token variable per role;
 - a **Login** folder that stores each role's token automatically (test script);
@@ -280,13 +387,13 @@ Import it in Postman (or run with `newman run docs/ShipmentERP.postman_collectio
 
 ---
 
-## 7. Planned endpoints
+## 7. Simulated integrations
 
-| Module | Endpoints |
-|---|---|
-| Warehouse | `GET/POST /api/warehouses`, `GET /api/warehouses/{id}/stock`, `POST /api/inventory/movements`, `POST /api/inventory/damage-reports` |
-| Finance | `GET /api/customer-invoices`, `POST /api/customer-invoices/{id}/issue`, `GET/POST /api/vendor-invoices`, `POST /api/payments`, `GET/POST /api/expenses` |
-| Vendors | `GET/POST /api/vendors/{id}/contracts`, `GET /api/vendors/{id}/performance` |
-| Approvals | `GET/POST/PUT /api/approval-policies` (`approvals.policies.manage`) |
-| Notifications | `GET /api/notifications` (current user), SignalR hub `/hubs/tracking` |
-| BI | `/api/dashboards/{executive|operations|finance|vendors}`, `/api/reports/{report}`, `/api/reports/{report}/export?format=xlsx|pdf` (see `BI_and_Reporting_Design.md` §6.4) |
+| Integration | Port (Application) | Adapter in the prototype | What changes for a real provider |
+|---|---|---|---|
+| E-mail | `IEmailSender` | `LoggingEmailSender` (`Integrations:Email:Provider = Mock`, writes to the log) or `SmtpEmailSender` (`Smtp`) | set the provider to `Smtp` and the host/credentials (user-secrets), or add e.g. a SendGrid adapter class; no business code changes |
+| Carrier rates | `ICarrierGateway` | `MockCarrierGateway` (deterministic prices per carrier and route) | implement the carrier's HTTP API in a new adapter (`HttpClient` + Polly retry), register it instead of the mock |
+| Vendor contract prices | `ICarrierContractRates` | real implementation over `vendor.VendorContracts` | – |
+| Report export | `IReportExporter` | `ExcelReportExporter` (ClosedXML), `PdfReportExporter` (QuestPDF) | a new format is a new exporter class |
+
+Adding a new carrier provider (ERP-15) means a new `ICarrierGateway` implementation and one DI line; `RequestCarrierQuotes` and the procurement workflow stay unchanged.

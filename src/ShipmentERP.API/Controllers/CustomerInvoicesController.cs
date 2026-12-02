@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using ShipmentERP.API.Events;
 using ShipmentERP.Application.Common.Models;
 using ShipmentERP.Application.Common.Security;
 using ShipmentERP.Application.Finance;
-using ShipmentERP.Domain.Enums;
 
 namespace ShipmentERP.API.Controllers;
 
@@ -32,5 +32,3 @@ public sealed class CustomerInvoicesController : ApiControllerBase
         return NoContent();
     }
 }
-
-public sealed record PaymentRequest(decimal Amount, string Currency, PaymentMethod Method, DateOnly PaidOn, string? Reference);

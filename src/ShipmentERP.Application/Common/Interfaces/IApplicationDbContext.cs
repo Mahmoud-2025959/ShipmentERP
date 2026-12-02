@@ -9,6 +9,7 @@ using ShipmentERP.Domain.Vendors;
 using ShipmentERP.Domain.Procurement;
 using ShipmentERP.Domain.Finance;
 using ShipmentERP.Domain.Notifications;
+using ShipmentERP.Domain.Warehousing;
 
 namespace ShipmentERP.Application.Common.Interfaces;
 
@@ -46,6 +47,13 @@ public interface IApplicationDbContext
     // Procurement
     DbSet<PurchaseRequest> PurchaseRequests { get; }
     DbSet<PurchaseOrder> PurchaseOrders { get; }
+    DbSet<VendorEvaluation> VendorEvaluations { get; }
+
+    // HR attendance, vendor and customer agreements
+    DbSet<AttendanceRecord> AttendanceRecords { get; }
+    DbSet<VendorContract> VendorContracts { get; }
+    DbSet<CustomerContract> CustomerContracts { get; }
+    DbSet<CustomerInteraction> CustomerInteractions { get; }
 
     // Finance
     DbSet<CustomerInvoice> CustomerInvoices { get; }
@@ -55,6 +63,11 @@ public interface IApplicationDbContext
 
     // Notifications
     DbSet<Notification> Notifications { get; }
+
+    // Warehouse & Inventory
+    DbSet<Warehouse> Warehouses { get; }
+    DbSet<InventoryItem> InventoryItems { get; }
+    DbSet<InventoryMovement> InventoryMovements { get; }
 
     // Administration
     DbSet<AuditLog> AuditLogs { get; }

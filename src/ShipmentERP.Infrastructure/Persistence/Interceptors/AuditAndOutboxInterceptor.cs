@@ -11,6 +11,7 @@ using ShipmentERP.Domain.Enums;
 using ShipmentERP.Domain.Shipments;
 using ShipmentERP.Infrastructure.Persistence.Outbox;
 using ShipmentERP.Domain.Notifications;
+using ShipmentERP.Domain.Warehousing;
 
 namespace ShipmentERP.Infrastructure.Persistence.Interceptors;
 
@@ -29,7 +30,7 @@ public sealed class AuditAndOutboxInterceptor : SaveChangesInterceptor
     private const string ChangedColumnsSeparator = ",";
     private const char OwnedPropertySeparator = '.';
 
-    private static readonly HashSet<Type> NotAudited = new() { typeof(ShipmentTracking), typeof(ApprovalHistory), typeof(Notification) };
+    private static readonly HashSet<Type> NotAudited = new() { typeof(ShipmentTracking), typeof(ApprovalHistory), typeof(Notification), typeof(InventoryMovement) };
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = false };
 
