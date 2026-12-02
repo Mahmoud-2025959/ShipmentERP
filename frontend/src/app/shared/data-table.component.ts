@@ -1,5 +1,6 @@
 import { DatePipe, DecimalPipe, PercentPipe } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { DisplayFormats } from './formatting';
 import { StatusBadgeComponent } from './status-badge.component';
 
 export const ColumnKind = {
@@ -9,11 +10,6 @@ export type ColumnKind = (typeof ColumnKind)[keyof typeof ColumnKind];
 
 export interface Column<T> { key: keyof T & string; header: string; kind?: ColumnKind; }
 
-const DateFormat = 'yyyy-MM-dd';
-const DateTimeFormat = 'yyyy-MM-dd HH:mm';
-const MoneyFormat = '1.2-2';
-const NumberFormat = '1.0-2';
-const PercentFormat = '1.0-1';
 const Yes = '✓';
 
 /** Generic, typed table: columns declare how each value is formatted; rows can be clicked to drill down. */
@@ -33,11 +29,11 @@ const Yes = '✓';
               @for (c of columns; track c.key) {
                 <td [class.num]="isNumeric(c)">
                   @switch (c.kind) {
-                    @case (kinds.money) { {{ value(row, c) | number: moneyFormat }} }
-                    @case (kinds.number) { {{ value(row, c) | number: numberFormat }} }
-                    @case (kinds.percent) { {{ value(row, c) | percent: percentFormat }} }
-                    @case (kinds.date) { {{ value(row, c) | date: dateFormat }} }
-                    @case (kinds.dateTime) { {{ value(row, c) | date: dateTimeFormat }} }
+                    @case (kinds.money) { {{ numeric(row, c) | number: moneyFormat }} }
+                    @case (kinds.number) { {{ numeric(row, c) | number: numberFormat }} }
+                    @case (kinds.percent) { {{ numeric(row, c) | percent: percentFormat }} }
+                    @case (kinds.date) { {{ temporal(row, c) | date: dateFormat }} }
+                    @case (kinds.dateTime) { {{ temporal(row, c) | date: dateTimeFormat }} }
                     @case (kinds.status) { <app-status-badge [status]="asText(value(row, c))" /> }
                     @case (kinds.flag) { {{ value(row, c) ? yes : '' }} }
                     @default { {{ value(row, c) }} }
@@ -68,15 +64,27 @@ export class DataTableComponent<T extends object> {
   @Output() pageChange = new EventEmitter<number>();
 
   protected readonly kinds = ColumnKind;
-  protected readonly moneyFormat = MoneyFormat;
-  protected readonly numberFormat = NumberFormat;
-  protected readonly percentFormat = PercentFormat;
-  protected readonly dateFormat = DateFormat;
-  protected readonly dateTimeFormat = DateTimeFormat;
+  protected readonly moneyFormat = DisplayFormats.money;
+  protected readonly numberFormat = DisplayFormats.number;
+  protected readonly percentFormat = DisplayFormats.percent;
+  protected readonly dateFormat = DisplayFormats.date;
+  protected readonly dateTimeFormat = DisplayFormats.dateTime;
   protected readonly yes = Yes;
 
   protected value(row: T, column: Column<T>): unknown {
     return row[column.key];
+  }
+
+  /** Narrows a cell to what DecimalPipe/PercentPipe accept; anything else renders empty. */
+  protected numeric(row: T, column: Column<T>): number | string | null {
+    const cell = this.value(row, column);
+    return typeof cell === 'number' || typeof cell === 'string' ? cell : null;
+  }
+
+  /** Narrows a cell to what DatePipe accepts (ISO strings from the API, epoch numbers or Date objects). */
+  protected temporal(row: T, column: Column<T>): Date | number | string | null {
+    const cell = this.value(row, column);
+    return cell instanceof Date || typeof cell === 'number' || typeof cell === 'string' ? cell : null;
   }
 
   protected asText(value: unknown): string {

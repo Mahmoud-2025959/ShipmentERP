@@ -170,7 +170,7 @@ npm start            # http://localhost:4200
 npm run build        # production build → dist/shipment-erp/browser
 ```
 
-`npm start` runs `ng serve --proxy-config proxy.conf.json`, which forwards `/api` and `/health` to the API at
+`ng serve` / `npm start` use `proxy.conf.json` (set as `proxyConfig` in `angular.json`), which forwards `/api` and `/health` to the API at
 `https://localhost:7204`, so start the API first (`dotnet run --project src/ShipmentERP.API --launch-profile https`). Because the
 browser only talks to the dev server, no CORS setup is needed in development; `Cors:Origins` still allows
 `http://localhost:4200` for direct calls.

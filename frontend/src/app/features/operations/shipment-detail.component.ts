@@ -10,6 +10,7 @@ import { NotificationService } from '../../core/http/notification.service';
 import { ShipmentStatus, VendorType } from '../../core/models/enums';
 import { Driver, Profitability, ShipmentDetails, Vendor, Warehouse } from '../../core/models/models';
 import { Permissions } from '../../core/permissions';
+import { DisplayFormats } from '../../shared/formatting';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 
 const IdParam = 'id';
@@ -71,12 +72,12 @@ const MovingStatuses: ShipmentStatus[] = [ShipmentStatus.InTransit, ShipmentStat
         <div class="grid grid-2">
           <div class="card"><h2>Tracking history</h2>
             <ul class="timeline">@for (t of s.tracking; track $index) {
-              <li><strong>{{ t.status }}</strong> · {{ t.occurredAtUtc | date: 'yyyy-MM-dd HH:mm' }}
+              <li><strong>{{ t.status }}</strong> · {{ t.occurredAtUtc | date: formats.dateTime }}
                 @if (t.location) { · {{ t.location }} } @if (t.note) { <div class="muted">{{ t.note }}</div> }</li> }</ul></div>
           <div class="card"><h2>Assignments</h2>
             @for (a of s.assignments; track a.id) {
               <p>{{ a.driverName }} {{ a.carrierName ? '· ' + a.carrierName : '· own fleet' }} {{ a.vehiclePlate ?? '' }}
-                <span class="muted">{{ a.assignedAtUtc | date: 'yyyy-MM-dd HH:mm' }} {{ a.isActive ? '(active)' : '' }}</span></p>
+                <span class="muted">{{ a.assignedAtUtc | date: formats.dateTime }} {{ a.isActive ? '(active)' : '' }}</span></p>
             } @empty { <p class="muted">Not assigned yet.</p> }
             @if (s.delayReason) { <p><strong>Delay:</strong> {{ s.delayReason }}</p> }
             @if (s.receivedByName) { <p><strong>Received by:</strong> {{ s.receivedByName }}</p> }
@@ -84,11 +85,11 @@ const MovingStatuses: ShipmentStatus[] = [ShipmentStatus.InTransit, ShipmentStat
           @if (profit(); as p) {
             <div class="card"><h2>Profitability {{ p.isEstimate ? '(estimate)' : '' }}</h2>
               <table class="data"><tbody>
-                <tr><td>Revenue {{ p.revenueIsInvoiced ? '(invoiced)' : '(order value)' }}</td><td class="num">{{ p.revenue | number: '1.2-2' }}</td></tr>
-                <tr><td>Carrier cost {{ p.carrierCostIsEstimated ? '(accrued)' : '' }}</td><td class="num">{{ p.carrierCost | number: '1.2-2' }}</td></tr>
-                <tr><td>Expenses</td><td class="num">{{ p.expenses | number: '1.2-2' }}</td></tr>
-                <tr><td><strong>Profit</strong></td><td class="num"><strong>{{ p.profit | number: '1.2-2' }}</strong>
-                  @if (p.margin !== null && p.margin !== undefined) { ({{ p.margin | percent: '1.0-1' }}) }</td></tr>
+                <tr><td>Revenue {{ p.revenueIsInvoiced ? '(invoiced)' : '(order value)' }}</td><td class="num">{{ p.revenue | number: formats.money }}</td></tr>
+                <tr><td>Carrier cost {{ p.carrierCostIsEstimated ? '(accrued)' : '' }}</td><td class="num">{{ p.carrierCost | number: formats.money }}</td></tr>
+                <tr><td>Expenses</td><td class="num">{{ p.expenses | number: formats.money }}</td></tr>
+                <tr><td><strong>Profit</strong></td><td class="num"><strong>{{ p.profit | number: formats.money }}</strong>
+                  @if (p.margin !== null && p.margin !== undefined) { ({{ p.margin | percent: formats.percent }}) }</td></tr>
               </tbody></table></div>
           }
         </div>
@@ -101,6 +102,7 @@ export class ShipmentDetailComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly auth = inject(AuthService);
 
+  protected readonly formats = DisplayFormats;
   protected readonly statuses = ShipmentStatus;
   protected readonly canWrite = this.auth.can(Permissions.shipmentsWrite);
   protected readonly s = signal<ShipmentDetails | null>(null);

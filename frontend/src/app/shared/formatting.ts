@@ -1,3 +1,12 @@
+/** Format arguments for Angular's number/percent/date pipes – the single place these strings are defined. */
+export const DisplayFormats = {
+  date: 'yyyy-MM-dd',
+  dateTime: 'yyyy-MM-dd HH:mm',
+  money: '1.2-2',
+  number: '1.0-2',
+  percent: '1.0-1'
+} as const;
+
 /** Number formatting for KPI cards (tables use Angular pipes). */
 const Locale = 'en-US';
 const PercentMultiplier = 100;

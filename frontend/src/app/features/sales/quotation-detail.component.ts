@@ -9,6 +9,7 @@ import { QuotationStatus } from '../../core/models/enums';
 import { QuotationDetails, QuotationLine, SubmitResult } from '../../core/models/models';
 import { Permissions } from '../../core/permissions';
 import { Column, ColumnKind, DataTableComponent } from '../../shared/data-table.component';
+import { DisplayFormats } from '../../shared/formatting';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 
 const IdParam = 'id';
@@ -32,9 +33,9 @@ const IdParam = 'id';
         <div class="card">
           <app-data-table [columns]="columns" [rows]="q.lines" />
           <table class="data"><tbody>
-            <tr><td>Subtotal</td><td class="num">{{ q.subtotal | number: '1.2-2' }} {{ q.currency }}</td></tr>
-            <tr><td>Tax ({{ q.taxRate * 100 }} %)</td><td class="num">{{ q.taxAmount | number: '1.2-2' }}</td></tr>
-            <tr><td><strong>Total</strong></td><td class="num"><strong>{{ q.total | number: '1.2-2' }} {{ q.currency }}</strong></td></tr>
+            <tr><td>Subtotal</td><td class="num">{{ q.subtotal | number: formats.money }} {{ q.currency }}</td></tr>
+            <tr><td>Tax ({{ q.taxRate * 100 }} %)</td><td class="num">{{ q.taxAmount | number: formats.money }}</td></tr>
+            <tr><td><strong>Total</strong></td><td class="num"><strong>{{ q.total | number: formats.money }} {{ q.currency }}</strong></td></tr>
           </tbody></table>
         </div>
       </div>
@@ -45,6 +46,7 @@ export class QuotationDetailComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly notifications = inject(NotificationService);
   protected readonly permissions = Permissions;
+  protected readonly formats = DisplayFormats;
   protected readonly statuses = QuotationStatus;
   protected readonly q = signal<QuotationDetails | null>(null);
   protected readonly columns: Column<QuotationLine>[] = [
