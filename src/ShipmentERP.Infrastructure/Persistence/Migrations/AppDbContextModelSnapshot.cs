@@ -491,6 +491,121 @@ namespace ShipmentERP.Infrastructure.Persistence.Migrations
                     b.ToTable("CustomerContacts", "crm");
                 });
 
+            modelBuilder.Entity("ShipmentERP.Domain.Customers.CustomerContract", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("DiscountRate")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("decimal(5,4)");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TerminationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Terms")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("CustomerId", "Status");
+
+                    b.ToTable("CustomerContracts", "crm", t =>
+                        {
+                            t.HasCheckConstraint("CK_CustomerContracts_Discount", "[DiscountRate] BETWEEN 0 AND 0.5");
+
+                            t.HasCheckConstraint("CK_CustomerContracts_Period", "[EndDate] >= [StartDate]");
+                        });
+                });
+
+            modelBuilder.Entity("ShipmentERP.Domain.Customers.CustomerInteraction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Channel")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("ContactId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Direction")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContactId");
+
+                    b.HasIndex("CustomerId", "OccurredAtUtc");
+
+                    b.ToTable("CustomerInteractions", "crm");
+                });
+
             modelBuilder.Entity("ShipmentERP.Domain.Finance.CustomerInvoice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -883,6 +998,57 @@ namespace ShipmentERP.Infrastructure.Persistence.Migrations
                     b.ToTable("Notifications", "ntf");
                 });
 
+            modelBuilder.Entity("ShipmentERP.Domain.Organization.AttendanceRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CheckInUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("CheckOutUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateOnly>("WorkDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId", "WorkDate")
+                        .IsUnique();
+
+                    b.HasIndex("WorkDate", "Status");
+
+                    b.ToTable("AttendanceRecords", "org", t =>
+                        {
+                            t.HasCheckConstraint("CK_AttendanceRecords_Times", "[CheckOutUtc] IS NULL OR [CheckOutUtc] >= [CheckInUtc]");
+                        });
+                });
+
             modelBuilder.Entity("ShipmentERP.Domain.Organization.Company", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1265,6 +1431,61 @@ namespace ShipmentERP.Infrastructure.Persistence.Migrations
                     b.ToTable("PurchaseRequests", "proc");
                 });
 
+            modelBuilder.Entity("ShipmentERP.Domain.Procurement.VendorEvaluation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("CommunicationScore")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateOnly>("EvaluatedOn")
+                        .HasColumnType("date");
+
+                    b.Property<int>("OnTimeScore")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("PurchaseOrderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("QualityScore")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendorId", "EvaluatedOn");
+
+                    b.HasIndex(new[] { "PurchaseOrderId" }, "UX_VendorEvaluations_PerPurchaseOrder")
+                        .IsUnique()
+                        .HasFilter("[PurchaseOrderId] IS NOT NULL");
+
+                    b.ToTable("VendorEvaluations", "proc", t =>
+                        {
+                            t.HasCheckConstraint("CK_VendorEvaluations_Scores", "[OnTimeScore] BETWEEN 1 AND 5 AND [QualityScore] BETWEEN 1 AND 5 AND [CommunicationScore] BETWEEN 1 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("ShipmentERP.Domain.Procurement.VendorQuotation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1633,6 +1854,8 @@ namespace ShipmentERP.Infrastructure.Persistence.Migrations
                     b.HasIndex("Number")
                         .IsUnique();
 
+                    b.HasIndex("OriginWarehouseId");
+
                     b.HasIndex("SalesOrderId");
 
                     b.HasIndex("CustomerId", "CreatedAtUtc");
@@ -1776,6 +1999,268 @@ namespace ShipmentERP.Infrastructure.Persistence.Migrations
                     b.HasIndex("Type", "Status");
 
                     b.ToTable("Vendors", "vendor");
+                });
+
+            modelBuilder.Entity("ShipmentERP.Domain.Vendors.VendorContract", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nchar(3)")
+                        .IsFixedLength();
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("PaymentTermsDays")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TerminationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("VendorId", "Status", "StartDate", "EndDate");
+
+                    b.ToTable("VendorContracts", "vendor", t =>
+                        {
+                            t.HasCheckConstraint("CK_VendorContracts_Period", "[EndDate] >= [StartDate]");
+                        });
+                });
+
+            modelBuilder.Entity("ShipmentERP.Domain.Vendors.VendorServiceRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DestinationCity")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal>("MinimumCharge")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("OriginCity")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal>("RatePerKg")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("decimal(5,4)");
+
+                    b.Property<int>("TransitDays")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("VendorContractId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendorContractId", "OriginCity", "DestinationCity")
+                        .IsUnique();
+
+                    b.ToTable("VendorServiceRates", "vendor", t =>
+                        {
+                            t.HasCheckConstraint("CK_VendorServiceRates_Rate", "[RatePerKg] > 0");
+
+                            t.HasCheckConstraint("CK_VendorServiceRates_TransitDays", "[TransitDays] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("ShipmentERP.Domain.Warehousing.InventoryItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<decimal>("QuantityOnHand")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<decimal>("VolumePerUnitCbm")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("WarehouseId", "CustomerId", "Sku")
+                        .IsUnique();
+
+                    b.ToTable("InventoryItems", "wh", t =>
+                        {
+                            t.HasCheckConstraint("CK_InventoryItems_Quantity", "[QuantityOnHand] >= 0");
+
+                            t.HasCheckConstraint("CK_InventoryItems_Volume", "[VolumePerUnitCbm] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("ShipmentERP.Domain.Warehousing.InventoryMovement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("InventoryItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("QuantityChange")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("ShipmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShipmentId");
+
+                    b.HasIndex("InventoryItemId", "OccurredAtUtc");
+
+                    b.HasIndex("Type", "OccurredAtUtc");
+
+                    b.ToTable("InventoryMovements", "wh", t =>
+                        {
+                            t.HasCheckConstraint("CK_InventoryMovements_Quantity", "[QuantityChange] <> 0");
+                        });
+                });
+
+            modelBuilder.Entity("ShipmentERP.Domain.Warehousing.Warehouse", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("CapacityCbm")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("ProviderVendorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("ProviderVendorId");
+
+                    b.ToTable("Warehouses", "wh", t =>
+                        {
+                            t.HasCheckConstraint("CK_Warehouses_Capacity", "[CapacityCbm] > 0");
+                        });
                 });
 
             modelBuilder.Entity("ShipmentERP.Infrastructure.Identity.ApplicationRole", b =>
@@ -2057,6 +2542,29 @@ namespace ShipmentERP.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ShipmentERP.Domain.Customers.CustomerContract", b =>
+                {
+                    b.HasOne("ShipmentERP.Domain.Customers.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ShipmentERP.Domain.Customers.CustomerInteraction", b =>
+                {
+                    b.HasOne("ShipmentERP.Domain.Customers.CustomerContact", null)
+                        .WithMany()
+                        .HasForeignKey("ContactId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ShipmentERP.Domain.Customers.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ShipmentERP.Domain.Finance.CustomerInvoice", b =>
                 {
                     b.HasOne("ShipmentERP.Domain.Customers.Customer", null)
@@ -2121,6 +2629,15 @@ namespace ShipmentERP.Infrastructure.Persistence.Migrations
                     b.HasOne("ShipmentERP.Domain.Vendors.Vendor", null)
                         .WithMany()
                         .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ShipmentERP.Domain.Organization.AttendanceRecord", b =>
+                {
+                    b.HasOne("ShipmentERP.Domain.Organization.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -2203,6 +2720,20 @@ namespace ShipmentERP.Infrastructure.Persistence.Migrations
                     b.HasOne("ShipmentERP.Domain.Shipments.Shipment", null)
                         .WithMany()
                         .HasForeignKey("ShipmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ShipmentERP.Domain.Procurement.VendorEvaluation", b =>
+                {
+                    b.HasOne("ShipmentERP.Domain.Procurement.PurchaseOrder", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ShipmentERP.Domain.Vendors.Vendor", null)
+                        .WithMany()
+                        .HasForeignKey("VendorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -2511,6 +3042,11 @@ namespace ShipmentERP.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ShipmentERP.Domain.Warehousing.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("OriginWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ShipmentERP.Domain.Sales.SalesOrder", null)
                         .WithMany()
                         .HasForeignKey("SalesOrderId")
@@ -2703,6 +3239,100 @@ namespace ShipmentERP.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ShipmentERP.Domain.Vendors.VendorContract", b =>
+                {
+                    b.HasOne("ShipmentERP.Domain.Vendors.Vendor", null)
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ShipmentERP.Domain.Vendors.VendorServiceRate", b =>
+                {
+                    b.HasOne("ShipmentERP.Domain.Vendors.VendorContract", null)
+                        .WithMany("Rates")
+                        .HasForeignKey("VendorContractId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ShipmentERP.Domain.Warehousing.InventoryItem", b =>
+                {
+                    b.HasOne("ShipmentERP.Domain.Customers.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ShipmentERP.Domain.Warehousing.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ShipmentERP.Domain.Warehousing.InventoryMovement", b =>
+                {
+                    b.HasOne("ShipmentERP.Domain.Warehousing.InventoryItem", null)
+                        .WithMany("Movements")
+                        .HasForeignKey("InventoryItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ShipmentERP.Domain.Shipments.Shipment", null)
+                        .WithMany()
+                        .HasForeignKey("ShipmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("ShipmentERP.Domain.Warehousing.Warehouse", b =>
+                {
+                    b.HasOne("ShipmentERP.Domain.Vendors.Vendor", null)
+                        .WithMany()
+                        .HasForeignKey("ProviderVendorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.OwnsOne("ShipmentERP.Domain.ValueObjects.Address", "Address", b1 =>
+                        {
+                            b1.Property<Guid>("WarehouseId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("City")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)")
+                                .HasColumnName("City");
+
+                            b1.Property<string>("Country")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)")
+                                .HasColumnName("Country");
+
+                            b1.Property<string>("Line1")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("nvarchar(200)")
+                                .HasColumnName("Line1");
+
+                            b1.Property<string>("PostalCode")
+                                .HasMaxLength(20)
+                                .HasColumnType("nvarchar(20)")
+                                .HasColumnName("PostalCode");
+
+                            b1.HasKey("WarehouseId");
+
+                            b1.ToTable("Warehouses", "wh");
+
+                            b1.WithOwner()
+                                .HasForeignKey("WarehouseId");
+                        });
+
+                    b.Navigation("Address")
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ShipmentERP.Domain.Approvals.ApprovalRequest", b =>
                 {
                     b.Navigation("History");
@@ -2728,6 +3358,16 @@ namespace ShipmentERP.Infrastructure.Persistence.Migrations
                     b.Navigation("Assignments");
 
                     b.Navigation("TrackingEvents");
+                });
+
+            modelBuilder.Entity("ShipmentERP.Domain.Vendors.VendorContract", b =>
+                {
+                    b.Navigation("Rates");
+                });
+
+            modelBuilder.Entity("ShipmentERP.Domain.Warehousing.InventoryItem", b =>
+                {
+                    b.Navigation("Movements");
                 });
 #pragma warning restore 612, 618
         }
